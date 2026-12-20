@@ -66,3 +66,19 @@ score = 60.0
 # écrit (A) d'au moins 10 points, comme sur la tâche juridique S (B 99 % contre A 86 à 95 %).
 # Secondaire : nos scores A restent à moins de 15 points du classement publié.
 # Pas de prédiction de l'agent : le prompt du banc ne peut pas en demander une sans changer A.
+
+# Amendement 1 (2026-12-20, avant toute nouvelle réponse) : crédit OpenRouter épuisé après 12
+# réponses (A Sonnet 9/9, A Opus 3/9 ; 5,07 $ facturés ; B 0/18, refusées avant traitement).
+# Décision d'Anaël : les modèles Claude passent par l'API Anthropic en direct (tokens inclus à
+# son abonnement). Pour un lot homogène, les 36 réponses sont refaites par l'API Anthropic ;
+# les 12 réponses OpenRouter sont gardées telles quelles, comme point de comparaison entre
+# fournisseurs, jamais mélangées aux scores du lot.
+[amendment_1]
+provider = "anthropic"  # API Messages, SDK officiel, en streaming
+models = ["claude-sonnet-5-5", "claude-opus-5-5"]
+bench_entries = ["claude-sonnet-5.5-anthropic", "claude-opus-5.5-anthropic"]  # config/models.toml de la fourche
+effort = "output_config.effort = high (pensée adaptative, comptée dans max_tokens = 64 000)"
+cost = "équivalent calculé depuis usage au tarif Anthropic (Opus 4 $ / 20 $, Sonnet 2 $ / 10 $ par Mtok) ; plafond cap_usd = 27 $ appliqué à cet équivalent"
+fork_commit = "44ddc8ff55567837c97d83cf5d1965f1f9817ac3"
+openrouter_partial = { billed_usd = 5.07, replies = 12, sonnet_A_score = 9.3, opus_A = "3/9 (Breakout 41,1 ; 2 tronquées à 64 k)" }
+predictions = "inchangées"
