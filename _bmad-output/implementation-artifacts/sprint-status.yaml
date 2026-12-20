@@ -4,7 +4,7 @@
 project: nn-weight-writing
 tracking_system: file-system
 story_location: _bmad-output/implementation-artifacts/stories
-last_updated: 2026-11-06 23:12
+last_updated: 2026-12-20 17:18
 
 development_status:
   epic-1: done
@@ -36,3 +36,12 @@ development_status:
   3-1-taches-algorithmiques-temoins: backlog
   3-2-seances-transformer-ecrit-rapport-lot3: backlog
   epic-3-retrospective: optional
+  epic-4: done
+  4-1-prediction-scellee: done
+  4-2-lot2-mnist-goworek: done
+  4-3-budget-passes: done
+  4-4-decompilation: done
+  4-5-minatar: done
+  4-6-methode-e: done  # lots 7 et 9 fusionnés
+  4-7-decompilation-aveugle: done
+  epic-4-retrospective: optional
