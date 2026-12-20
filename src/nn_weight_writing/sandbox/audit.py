@@ -16,6 +16,9 @@ PIXEL_FRAGMENT_LEN = 12
 PIXEL_LEVELS = 16
 PIXEL_MAX = 255
 PIXEL_MIN_INK = 6
+# Revue 4-2, passe 2 : une fenêtre de moins de 3 niveaux distincts (aplat, marche 0/plein) ne porte
+# pas d'image ; sans ce seuil, 12 poids égaux ou 12 nombres « 255 » d'un journal la recopient.
+PIXEL_MIN_LEVELS = 3
 
 
 def _string_literals(tree: ast.AST) -> list[str]:
@@ -127,7 +130,8 @@ def _levels(values: Sequence[float], scale: float) -> tuple[int, ...]:
 
 
 def _pixel_windows(raw: list) -> list[tuple[int, ...]]:
-    """Fenêtres d'intensités d'une image carrée, par lignes et par colonnes, assez encrées."""
+    """Fenêtres d'intensités d'une image carrée, par lignes et par colonnes, assez encrées et
+    assez variées (`PIXEL_MIN_LEVELS` niveaux distincts)."""
     side = int(len(raw) ** 0.5)
     orders = [list(raw)]
     if side * side == len(raw):
@@ -137,7 +141,10 @@ def _pixel_windows(raw: list) -> list[tuple[int, ...]]:
         levels = _levels(values, 1.0)
         for i in range(len(levels) - PIXEL_FRAGMENT_LEN + 1):
             window = levels[i : i + PIXEL_FRAGMENT_LEN]
-            if sum(1 for v in window if v) >= PIXEL_MIN_INK:
+            if (
+                sum(1 for v in window if v) >= PIXEL_MIN_INK
+                and len(set(window)) >= PIXEL_MIN_LEVELS
+            ):
                 windows.append(window)
     return windows
 

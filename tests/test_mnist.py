@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import gzip
 import hashlib
+import io
 import json
 import struct
 import zlib
@@ -890,10 +891,56 @@ def test_publish_non_image_lot_unchanged_by_image_rules(tmp_path):
     assert any(m.endswith("frozen/rules.py") for m in after.runs)
 
 
+def test_publish_withholds_centroid_weights_of_image_task(mnist_root, tmp_path):
+    """Revue 4-2, passe 2 : les poids du centroïde sont des moyennes de quelques images ; pour
+    une tâche d'images, score, manifeste et run.json sont publiés, les poids seulement par leur
+    empreinte dans withheld.json."""
+    from nn_weight_writing.baselines.centroid import run_centroid
+
+    root = tmp_path / "artefacts"
+    train = mnist_root / "data" / "mnist" / "train"
+    run_dir = run_centroid("mnist", train, n=40, seed=0, runs_root=root / "runs", lot="2")
+    weights = (run_dir / "frozen" / "weights.npz").read_bytes()
+    prefix = f"runs/2/train/{run_dir.name}/"
+    result = _plan(root, 2, _publish_rules(mnist_root / "heldout"))
+    assert result.baselines == 1
+    assert prefix + "frozen/weights.npz" not in result.runs
+    assert prefix + "frozen/weights.npz" not in result.ignored
+    assert {prefix + "run.json", prefix + "frozen/manifest.json"} <= set(result.runs)
+    assert any(m.startswith(prefix + "eval") for m in result.runs)
+    assert not [v for v in result.violations if v.path.startswith(prefix)]
+    note = json.loads(result.runs[prefix + "withheld.json"])
+    digest = hashlib.sha256(weights).hexdigest()
+    assert note["files"] == {"frozen/weights.npz": {"sha256": digest, "bytes": len(weights)}}
+    # Sans tâche d'images déclarée, le témoin est archivé comme avant (poids compris).
+    plain = _plan(root, 2, _publish_rules(mnist_root / "heldout", images=False))
+    assert plain.runs[prefix + "frozen/weights.npz"] == weights
+    assert prefix + "withheld.json" not in plain.runs
+
+
+def test_copy_check_ignores_flat_windows():
+    """Revue 4-2, passe 2 : un aplat (12 poids égaux, ramenés à 1 par leur maximum ; 12 « 255 »
+    d'un journal) ou une marche 0/plein ne porte pas d'image et ne retient pas la séance ; une
+    rangée variée recopiée, si."""
+    from nn_weight_writing.sandbox.audit import published_copies
+
+    stroke = [0] * 8 + [255] * 20 + [0] * 8 + [0, 30, 90, 160, 220, 250, 200, 120, 60, 10]
+    examples = [("img-0", stroke + [0] * (784 - len(stroke)))]
+    flat = np.zeros((784, 3), dtype=np.float32)
+    flat[100:130, 0] = 0.4  # unité « bande » : 30 poids égaux
+    buffer = io.BytesIO()
+    np.savez(buffer, **{"L0.W": flat})
+    journal = json.dumps({"rows": [[255] * 20, [0] * 6 + [1] * 12]}).encode()
+    assert published_copies(journal, buffer.getvalue(), examples) is None
+    copied = json.dumps({"label": str(examples[0][1][34:50])}).encode()
+    assert published_copies(copied, None, examples)["example_ids"] == ["img-0"]
+
+
 def test_publish_withholds_image_session_with_pixels_in_labels(session_env, mnist_root):
     """Les labels de B peuvent porter jusqu'à 1 000 caractères : le contrôle de recopie lit
     aussi le journal expurgé, et une séance qui y fait sortir des pixels n'est pas publiée."""
-    leak = "def predict(raw):\n    return str(raw[56:140])\n"
+    # Rangées bruitées du bas (24 à 27) : les barres du fixture sont des aplats, sans image.
+    leak = "def predict(raw):\n    return str(raw[672:784])\n"
     provider = FakeProvider(
         [
             reply(calls=[("submit_rules", {"code": leak})]),

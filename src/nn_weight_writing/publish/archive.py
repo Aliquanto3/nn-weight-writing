@@ -54,6 +54,7 @@ CODE_FILES = ("script.py", "rules.py")
 CODE_ARGUMENTS = frozenset({"code", "rows", "invalid"})
 BUNDLE_EXAMPLES = "bundle/examples.jsonl"
 WEIGHTS_FILE = "weights.npz"
+CENTROID = "centroid"  # `baseline` du témoin centroïde (`baselines/centroid.py`)
 R_FILES = ("examples.jsonl", "labels.jsonl", "dataset.json", "sources.jsonl")
 
 
@@ -263,6 +264,33 @@ def _image_session(
     return members
 
 
+def _centroid_members(run_dir: Path, files: list[Path]) -> list[tuple[Path, bytes | None]]:
+    """Témoin centroïde d'une tâche d'images : ses poids sont des moyennes de quelques images
+    (≈ 6 par chiffre à N = 64), donc retenus ; score, manifeste et `run.json` publiés, l'empreinte
+    des poids dans `withheld.json` (revue 4-2, passe 2)."""
+    members: list[tuple[Path, bytes | None]] = []
+    withheld: dict[str, dict] = {}
+    for path in files:
+        if (
+            path.parent.name == FROZEN_DIR
+            and path.name == WEIGHTS_FILE
+            and not is_linked(path, run_dir)
+        ):
+            data = path.read_bytes()
+            relative = path.relative_to(run_dir).as_posix()
+            withheld[relative] = {"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)}
+            continue
+        members.append((path, None))
+    if withheld:
+        note = {
+            "reason": "tâche d'images : poids du centroïde (moyennes d'images) non publiés",
+            "files": withheld,
+        }
+        text = json.dumps(note, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        members.append((run_dir / WITHHELD_FILE, text.encode("utf-8")))
+    return members
+
+
 def collect_runs(
     root: Path, lot: int, r_tasks: frozenset[str], rules: Rules | None = None
 ) -> tuple[Plan, set[str]]:
@@ -305,8 +333,14 @@ def collect_runs(
         add([(p, None) for p in files], task in r_tasks)
     for run_dir in sorted(p.parent for p in lot_dir.glob(f"**/train/*/{RUN_FILE}")):
         plan.baselines += 1
-        tasks = _json_task((run_dir / RUN_FILE).read_bytes(), "task")
-        add([(p, None) for p in _dir_members(run_dir, (RUN_FILE,))], bool(tasks & r_tasks))
+        record = (run_dir / RUN_FILE).read_bytes()
+        tasks = _json_task(record, "task")
+        files = _dir_members(run_dir, (RUN_FILE,))
+        if tasks & image_tasks and _json_task(record, "baseline") == {CENTROID}:
+            seen.update(prefix + p.relative_to(lot_dir).as_posix() for p in files)
+            add(_centroid_members(run_dir, files), bool(tasks & r_tasks))
+            continue
+        add([(p, None) for p in files], bool(tasks & r_tasks))
     plan.ignored = sorted(
         prefix + p.relative_to(lot_dir).as_posix()
         for p in lot_dir.rglob("*")
