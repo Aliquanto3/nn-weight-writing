@@ -67,6 +67,43 @@ def _evaluate(args: argparse.Namespace) -> int:
 # --- fin du bloc evaluate ------------------------------------------------------------------------
 
 
+# --- decompile-check (story 4-4) --------------------------------------------------------------
+
+
+def _decompile_check(args: argparse.Namespace) -> int:
+    from nn_weight_writing.config import load_lot
+    from nn_weight_writing.evaluation.decompile import DEFAULT_EXACT_THRESHOLD, decompile_check
+    from nn_weight_writing.evaluation.verify import EvaluationRefused
+
+    threshold = args.threshold
+    if threshold is None:
+        threshold = DEFAULT_EXACT_THRESHOLD
+        try:
+            lot = load_lot(args.lot, Path(args.lots_dir) if args.lots_dir else None)
+        except (ValueError, OSError) as exc:
+            print(f"fichier de lot refusé : {exc}", file=sys.stderr)
+            return 2
+        if lot is not None:
+            threshold = lot.thresholds.get("decompile_exact_agreement", threshold)
+    try:
+        out = decompile_check(
+            Path(args.session_dir),
+            Path(args.heldout_root),
+            source_run=Path(args.source_run),
+            rules_files=[Path(p) for p in args.rules],
+            dataset=args.dataset,
+            threshold=threshold,
+        )
+    except (EvaluationRefused, ValueError, OSError) as exc:
+        print(f"decompile-check refusé : {exc}", file=sys.stderr)
+        return 1
+    print(out)
+    return 0
+
+
+# --- fin decompile-check ----------------------------------------------------------------------
+
+
 def _datagen_legal(args: argparse.Namespace) -> int:
     from nn_weight_writing.datasets.legal import generate
 
@@ -179,6 +216,12 @@ def _session(args: argparse.Namespace) -> int:
     from nn_weight_writing.session.run import RUNS_DIR, CaseAlreadyFrozen, run_session
     from nn_weight_writing.tasks.registry import examples_path, get_task
 
+    # --- 4-4 : méthode decompile ---
+    if (args.source_run is None) == (args.method == "decompile"):
+        print("--source-run : obligatoire pour decompile, interdit sinon", file=sys.stderr)
+        return 2
+    # --- fin 4-4 ---
+
     models = load_models()
     if args.model not in models:
         print(f"modèle inconnu : {args.model} ; connus : {', '.join(models)}", file=sys.stderr)
@@ -239,6 +282,7 @@ def _session(args: argparse.Namespace) -> int:
     if not examples.is_file():
         print(f"exemples absents : {examples}", file=sys.stderr)
         return 2
+    from nn_weight_writing.session.decompile import SourceRunRefused
     from nn_weight_writing.session.tools import check_size_target
 
     try:
@@ -264,7 +308,11 @@ def _session(args: argparse.Namespace) -> int:
             claude_executable=json.loads(args.claude_command),
             lot_config=lot_config,
             case_id=args.case,
+            source_run=Path(args.source_run) if args.source_run else None,
         )
+    except SourceRunRefused as exc:
+        print(f"séance refusée : {exc}", file=sys.stderr)
+        return 2
     except (BudgetRefused, CaseAlreadyFrozen) as exc:
         print(f"séance refusée : {exc}", file=sys.stderr)
         return 3
@@ -463,6 +511,24 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--from-task", help="seulement les réseaux écrits pour cette tâche")
     evaluate.set_defaults(handler=_evaluate)
     # --- fin evaluate ---
+    # --- decompile-check (story 4-4) ---
+    check = sub.add_parser(
+        "decompile-check", help="mesure une séance decompile gelée, hors séance (story 4-4)"
+    )
+    check.add_argument("session_dir", help="runs/<lot>/<séance decompile gelée>")
+    check.add_argument("--heldout-root", required=True, help="racine des jeux réservés")
+    check.add_argument("--source-run", required=True, help="dossier gelé du réseau source")
+    check.add_argument(
+        "--rules", nargs="*", default=[], metavar="FILE", help="règles B à comparer (fichiers .py)"
+    )
+    check.add_argument("--dataset", help="jeu réservé, si la tâche en a plusieurs")
+    check.add_argument("--lot", type=int, default=6, help="lot dont le fichier scelle le seuil")
+    check.add_argument("--lots-dir", help="défaut : config/lots/")
+    check.add_argument(
+        "--threshold", type=float, help="accord minimal d'une traduction exacte (0 à 1)"
+    )
+    check.set_defaults(handler=_decompile_check)
+    # --- fin decompile-check ---
     datagen = sub.add_parser(
         "datagen", help="génère les jeux jouet ou ceux de S et S-réservé (AD-16)"
     )
@@ -500,7 +566,13 @@ def build_parser() -> argparse.ArgumentParser:
     session = sub.add_parser("session", help="mène une séance d'écriture (AD-10, AD-11, AD-14)")
     session.add_argument("--task", required=True)
     session.add_argument("--dataset", required=True, help="data/<task>/<dataset>/examples.jsonl")
-    session.add_argument("--method", required=True, choices=["A-program", "A-literal", "B"])
+    session.add_argument(
+        "--method", required=True, choices=["A-program", "A-literal", "B", "decompile"]
+    )
+    session.add_argument(
+        "--source-run",
+        help="decompile : runs/<lot>/<séance> gelée du réseau à traduire (empreintes vérifiées)",
+    )
     session.add_argument("--model", required=True, help="nom dans config/models.toml")
     session.add_argument(
         "--size-target",

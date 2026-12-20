@@ -18,6 +18,7 @@ from nn_weight_writing.providers.types import ModelProvider
 from nn_weight_writing.session import prompt
 from nn_weight_writing.session.api_driver import ApiLoopDriver
 from nn_weight_writing.session.claude_code import ClaudeCodeDriver
+from nn_weight_writing.session.decompile import load_source
 from nn_weight_writing.session.refusals import EndReason
 from nn_weight_writing.session.service import (
     BUNDLE_DIR,
@@ -26,7 +27,7 @@ from nn_weight_writing.session.service import (
     ToolService,
     make_session_id,
 )
-from nn_weight_writing.session.tools import check_size_target
+from nn_weight_writing.session.tools import Method, check_size_target
 from nn_weight_writing.tasks.io import materialize_bundle
 from nn_weight_writing.tasks.registry import TaskSpec
 
@@ -121,6 +122,7 @@ def run_session(
     size_target: int | None = None,
     lot_config: LotConfig | None = None,
     case_id: str | None = None,
+    source_run: Path | None = None,
 ) -> SessionOutcome:
     """Mène une séance ; `ledger.BudgetRefused` si les plafonds refusent l'ouverture.
 
@@ -128,6 +130,13 @@ def run_session(
     case, prédiction exigée au gel, plafond `cap_usd` du fichier.
     """
     check_size_target(method, size_target)
+    # Méthode `decompile` (story 4-4) : réseau source vérifié avant toute réservation au registre ;
+    # `SourceRunRefused` (ValueError) si absent, non gelé, d'empreintes divergentes ou étranger.
+    if (source_run is None) == (str(method) == Method.DECOMPILE):
+        raise ValueError("--source-run obligatoire pour decompile, interdit sinon")
+    source = None
+    if source_run is not None:
+        source = load_source(source_run, task.name, task.codec.encoder_id)
     case = None
     if lot_config is not None:
         if lot_config.id != lot:
@@ -193,8 +202,9 @@ def run_session(
             lot_file_sha256=None if lot_config is None else lot_config.sha256,
             case_id=None if case is None else case.id,
             pass_budget=None if case is None else pass_budget,
+            source_run=None if source is None else source.record,
         )
-        service = ToolService(run_dir, task.codec, info, protocol)
+        service = ToolService(run_dir, task.codec, info, protocol, source=source)
         task_text = prompt.task_message(bundle)
         if model.driver == "claude_code":
             ClaudeCodeDriver(

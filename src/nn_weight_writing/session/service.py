@@ -37,8 +37,10 @@ from nn_weight_writing.network import io as netio
 from nn_weight_writing.network.layers import forward
 from nn_weight_writing.sandbox.audit import audit
 from nn_weight_writing.sandbox.filter import Profile
+from nn_weight_writing.session.decompile import SourceNetwork, sandbox_payload
 from nn_weight_writing.session.refusals import EndReason, RefusalCode
 from nn_weight_writing.session.tools import (
+    PREDICT_METHODS,
     PREDICTION_FIELD,
     PREDICTION_MAX,
     PREDICTION_MIN,
@@ -48,6 +50,7 @@ from nn_weight_writing.session.tools import (
     check_size_target,
     size_label,
     size_window,
+    tool_family,
 )
 from nn_weight_writing.tasks.base import Codec
 from nn_weight_writing.tasks.io import read_bundle
@@ -114,6 +117,8 @@ class OpenInfo:
     lot_file_sha256: str | None = None
     case_id: str | None = None
     pass_budget: int | None = None
+    # Méthode `decompile` (story 4-4) : séance source et empreinte, écrites dans `open`.
+    source_run: dict | None = None
 
 
 class ToolRefusal(Exception):
@@ -132,6 +137,7 @@ class ToolService:
         codec: Codec,
         info: OpenInfo,
         config: ProtocolConfig | None = None,
+        source: SourceNetwork | None = None,
     ) -> None:
         self.run_dir = Path(run_dir)
         self.config = config or load_protocol()
@@ -141,6 +147,11 @@ class ToolService:
         self.codec = codec
         self.method = Method(info.method)
         check_size_target(self.method, info.size_target)
+        if (source is None) == (self.method is Method.DECOMPILE):
+            raise ValueError("réseau source obligatoire pour decompile, interdit sinon")
+        self.source = source
+        self._explore_payload: dict | None = None
+        self._pass_log = ""
         self.size_target = info.size_target
         self.frozen_dir = self.run_dir / FROZEN_DIR
         # Lot à fichier : prédiction exigée au gel, budget de la case, journal en version 2.
@@ -207,6 +218,7 @@ class ToolService:
                 effort=info.effort,
                 lot_file_sha256=info.lot_file_sha256,
                 case_id=info.case_id,
+                source_run=None if source is None else source.record,
             )
         )
 
@@ -285,7 +297,7 @@ class ToolService:
         spec = TOOLS_BY_NAME.get(tool) if isinstance(tool, str) else None
         if spec is None:
             raise ToolRefusal(RefusalCode.UNKNOWN_TOOL, f"outil inconnu : {tool!r}")
-        if self.method not in spec.methods:
+        if tool_family(self.method) not in spec.methods:
             raise ToolRefusal(
                 RefusalCode.METHOD_NOT_ALLOWED,
                 f"{tool} n'est pas ouvert à la méthode {self.method}",
@@ -431,7 +443,7 @@ class ToolService:
                 f"{self.pass_budget} passes consommées : seul freeze reste permis",
             )
         self.passes_used += 1  # décompte avant exécution (AD-6)
-        valid, outputs, error = self._execute()
+        valid, outputs, error = self._execute(explore=True)
         self.journal.write(
             PassEvent(
                 number=self.passes_used,
@@ -441,13 +453,17 @@ class ToolService:
                 error=error,
             )
         )
-        return {
+        result = {
             "pass": self.passes_used,
             "remaining": self.passes_remaining,
             "valid": valid,
             "outputs": outputs,
             "error": error,
         }
+        if self.method is Method.DECOMPILE:
+            # Seul moyen de regarder les poids : ce que le programme affiche (`print`).
+            result["log"] = self._pass_log
+        return result
 
     def _tool_freeze(self, blocks: list | None = None, predicted_accuracy: object = None) -> dict:
         self.freeze_attempts += 1
@@ -463,9 +479,9 @@ class ToolService:
                 # donc toujours `freeze` et ne dépend pas de l'issue de ce gel.
                 self.prediction = prediction
                 self.journal.write(PredictionEvent(predicted_accuracy=prediction))
-        if self.method is Method.B:
+        if self.method in PREDICT_METHODS:
             if blocks is not None:
-                raise ToolRefusal(RefusalCode.INVALID_BLOCKS, "B se gèle sans blocs")
+                raise ToolRefusal(RefusalCode.INVALID_BLOCKS, f"{self.method} se gèle sans blocs")
             if self.rules is None:
                 raise ToolRefusal(RefusalCode.NO_PRODUCTION, "aucune règle soumise")
         else:
@@ -550,18 +566,30 @@ class ToolService:
             self._inputs = np.stack(rows)
         return self._inputs
 
-    def _execute(self) -> tuple[bool, list, str | None]:
-        """Exécute la production sur les exemples : (valide, sorties, erreur)."""
+    def _explore_names(self) -> dict:
+        """`decompile` : poids, manifeste et codec du réseau source, calculés une seule fois."""
+        if self._explore_payload is None:
+            raws = [e.raw for e in self.bundle.examples]
+            self._explore_payload = sandbox_payload(self.source, self.codec.encode, raws)
+        return self._explore_payload
+
+    def _execute(self, explore: bool = False) -> tuple[bool, list, str | None]:
+        """Exécute la production sur les exemples : (valide, sorties, erreur).
+
+        `explore` (passe d'une séance `decompile`) : le programme reçoit WEIGHTS, MANIFEST et
+        `encode`. Le gel et la mesure l'exécutent sans eux : il doit tenir seul.
+        """
         ids = [e.id for e in self.bundle.examples]
-        if self.method is Method.B:
+        if self.method in PREDICT_METHODS:
             if self.rules is None:
                 return False, [], "aucune règle soumise"
+            payload: dict = {"examples": [e.raw for e in self.bundle.examples]}
+            if explore and self.method is Method.DECOMPILE:
+                payload["decompile"] = self._explore_names()
             result = sandbox.run(
-                self.rules,
-                Profile.B,
-                {"examples": [e.raw for e in self.bundle.examples]},
-                timeout_s=self.config.exec_timeout_s,
+                self.rules, Profile.B, payload, timeout_s=self.config.exec_timeout_s
             )
+            self._pass_log = result.log
             if not isinstance(result.value, list):
                 return False, [], result.error
             outputs = [{"id": i, **item} for i, item in zip(ids, result.value, strict=True)]
@@ -592,7 +620,7 @@ class ToolService:
         self.frozen_dir.mkdir(parents=False, exist_ok=False)
         payloads: dict[str, bytes] = {}
         size_nominal = size_script = size_zlib = 0
-        if self.method is Method.B:
+        if self.method in PREDICT_METHODS:
             payloads[RULES_FILE] = self.rules.encode("utf-8")
             size_script = len(payloads[RULES_FILE])
         else:

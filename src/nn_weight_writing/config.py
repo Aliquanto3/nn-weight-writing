@@ -196,7 +196,7 @@ def load_publish(path: Path | None = None) -> PublishConfig:
 # --- fichiers de lot (story 4-1 : pré-enregistrement, prédiction scellée) -----------------------
 
 LOTS_DIR = CONFIG_DIR / "lots"
-LOT_METHODS = frozenset({"A-program", "A-literal", "B"})
+LOT_METHODS = frozenset({"A-program", "A-literal", "B", "decompile"})
 _CASE_ID = re.compile(r"[A-Za-z0-9._-]+")
 
 

@@ -59,6 +59,21 @@ predict(raw) et renvoie un label ; ce n'est pas une passe.
 2. run_on_examples applique les règles aux exemples (une passe).
 3. freeze gèle les règles.
 """,
+    Method.DECOMPILE: """\
+Méthode décompilation : un réseau de neurones déjà écrit et gelé est mis à ta disposition, et tu \
+le traduis en un programme Python lisible qui donne la même sortie que lui. Préfère des règles \
+nommées à une recopie des poids ; les littéraux au-delà de 512 nombres sont refusés, et le \
+programme gelé est évalué seul, sans accès aux poids.
+1. submit_rules soumet un code (modules re, datetime, math, unicodedata) qui définit \
+predict(raw) et renvoie un label ; ce n'est pas une passe.
+2. run_on_examples applique ton programme aux exemples (une passe). Pendant une passe seulement, \
+le code dispose en plus de WEIGHTS (dict « L0.W », « L0.b », … vers des tuples imbriqués de \
+nombres), MANIFEST (encoder et layers) et encode(raw), l'encodeur du réseau (liste de nombres ; \
+il ne connaît que les exemples du paquet). Ce que ton code affiche (print) revient dans le champ \
+log de la passe, plafonné : c'est ainsi que tu lis les poids. Le code est exécuté une fois par \
+exemple.
+3. freeze gèle le programme, qui sera exécuté sans WEIGHTS, MANIFEST ni encode.
+""",
 }
 
 
