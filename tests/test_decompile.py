@@ -977,3 +977,44 @@ def test_check_measures_a_blind_session(typed, heldout, tmp_path):
     path.write_text("\n".join([json.dumps(opened), *lines[1:]]) + "\n", "utf-8")
     record = check(session, source, heldout)
     assert record["exact"] is True and record["agreement_network"]["rate"] == 1.0
+
+
+def test_blind_prediction_asks_for_agreement_not_accuracy():
+    """Aveugle : la prédiction est l'accord prévu avec le réseau ; non aveugle inchangé (4-7)."""
+    from nn_weight_writing.session.prompt import _PREDICTION, system_prompt
+
+    blind = system_prompt("decompile", 5, prediction=True, blind=True)
+    assert "l'accord prévu (en %, de 0 à 100) entre ton programme et le réseau" in blind
+    assert "exactitude" not in blind and "jeu d'évaluation réservé" not in blind
+    plain = system_prompt("decompile", 5, prediction=True)
+    assert plain.endswith("\n" + _PREDICTION)
+    assert hashlib.sha256(_PREDICTION.encode()).hexdigest() == (
+        "08d0ac3c799f2b002cb18208c7bdb050a495a41ef161e7081ef193e8d80bd540"
+    )
+    freeze = {t.name: t for t in catalogue("decompile", prediction=True, blind=True)}["freeze"]
+    assert "l'accord prévu" in freeze.description and "exactitude" not in freeze.description
+    assert (
+        freeze.input_schema
+        == {t.name: t for t in catalogue("decompile", prediction=True)}["freeze"].input_schema
+    )
+    assert catalogue("decompile", blind=True) == catalogue("decompile")
+    assert catalogue("decompile", prediction=True, blind=False) == catalogue("B", prediction=True)
+
+
+def test_check_records_the_prediction_target(typed, heldout, tmp_path):
+    """decompile-check : prévision scellée et mesure de comparaison, selon `blind` (4-7)."""
+    session, source = decompiled(tmp_path / "plain", FAITHFUL)
+    record = check(session, source, heldout)
+    assert record["prediction_target"] == "accuracy"
+    session, source = decompiled(tmp_path / "blind", FAITHFUL)
+    path = session / "journal.jsonl"
+    records = [json.loads(x) for x in path.read_text("utf-8").splitlines()]
+    records[0]["blind"] = True
+    at = next(i for i, r in enumerate(records) if r["type"] == "freeze")
+    records.insert(at, {**records[at], "type": "prediction", "predicted_accuracy": 87.5})
+    for seq, record in enumerate(records):
+        record["seq"] = seq
+    path.write_text("".join(json.dumps(r) + "\n" for r in records), "utf-8")
+    record = check(session, source, heldout)
+    assert record["prediction_target"] == "agreement_network"
+    assert record["predicted_accuracy"] == 87.5

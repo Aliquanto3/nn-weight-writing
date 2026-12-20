@@ -86,6 +86,19 @@ def _check_session(session_dir: Path, source_dir: Path) -> tuple[dict, dict]:
     return opened, freeze
 
 
+def _prediction(session_dir: Path, opened: dict) -> dict:
+    """Prévision scellée de l'agent et la mesure à laquelle la comparer (story 4-7).
+
+    Séance aveugle (drapeau `blind` du journal `open`) : l'agent, sans étiquettes, prévoit
+    l'accord avec le réseau (`agreement_network`) ; sinon, son exactitude (`accuracy`).
+    """
+    event = find_last(session_dir / JOURNAL_FILE, "prediction") or {}
+    return {
+        "predicted_accuracy": event.get("predicted_accuracy"),
+        "prediction_target": "agreement_network" if opened.get("blind") else "accuracy",
+    }
+
+
 def _run_rules(code: str, examples: list[Example], where: str) -> dict[str, object]:
     """Règles exécutées sur les chaînes brutes (profil B, aucun nom ajouté) : id -> label."""
     result = sandbox.run(code, sandbox.Profile.B, {"examples": [e.raw for e in examples]})
@@ -203,6 +216,7 @@ def decompile_check(
         },
         "threshold": threshold,
         "threshold_source": threshold_source,
+        **_prediction(session_dir, opened),
         "literal_payload": payload,
         "literal_payload_flag": payload["number_equivalent"] > MAX_NUMBERS,
         "size": {

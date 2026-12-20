@@ -122,6 +122,15 @@ attends sur le jeu d'évaluation réservé, que tu ne vois jamais. Elle est jour
 gel et comparée ensuite à la mesure ; elle ne donne accès à aucune donnée.
 """
 
+# Décompilation à l'aveugle (story 4-7) : sans étiquettes, l'agent prévoit un accord, pas une
+# exactitude ; même champ `predicted_accuracy`, sens donné par le drapeau `blind` du journal.
+_PREDICTION_BLIND = """\
+Prédiction : au gel, freeze exige predicted_accuracy, l'accord prévu (en %, de 0 à 100) entre \
+ton programme et le réseau sur des exemples inédits, que tu ne vois jamais : la part des \
+exemples où ton programme renvoie le même label que le réseau. Elle est journalisée avant le \
+gel et comparée ensuite à la mesure ; elle ne donne accès à aucune donnée.
+"""
+
 _ZERO_BUDGET = """\
 Budget de cette séance : 0 passe. run_on_examples reste au catalogue mais tout appel est \
 refusé ; les autres outils restent permis jusqu'au gel. Tu gèles sans avoir vu de sortie.
@@ -151,7 +160,7 @@ def system_prompt(
     if pass_budget == 0:
         text += "\n" + _ZERO_BUDGET
     if prediction:
-        text += "\n" + _PREDICTION
+        text += "\n" + (_PREDICTION_BLIND if blind else _PREDICTION)
     return text
 
 
