@@ -42,13 +42,41 @@ def _content(message: Message) -> str | list[dict]:
     return parts
 
 
+def _flush_tool_images(out: list[dict], pending: list[tuple[str, ImagePart]]) -> None:
+    """Images de résultats d'outil (4-2) : le format OpenAI n'en admet pas dans un message
+    `tool` ; elles suivent la série de résultats dans un message `user`."""
+    if not pending:
+        return
+    parts: list[dict] = []
+    for call_id in dict.fromkeys(call_id for call_id, _ in pending):
+        parts.append({"type": "text", "text": f"Images du résultat d'outil {call_id} :"})
+        parts += [
+            {
+                "type": "image_url",
+                "image_url": {"url": f"data:{part.media_type};base64,{part.data_b64}"},
+            }
+            for cid, part in pending
+            if cid == call_id
+        ]
+    out.append({"role": "user", "content": parts})
+    pending.clear()
+
+
 def to_openai_messages(request: ChatRequest) -> list[dict]:
     out: list[dict] = [{"role": "system", "content": request.system}]
+    pending: list[tuple[str, ImagePart]] = []
     for message in request.messages:
+        if message.role != "tool":
+            _flush_tool_images(out, pending)
         if message.role == "tool":
             out.append(
                 {"role": "tool", "tool_call_id": message.tool_call_id, "content": message.text}
             )
+            pending += [
+                (str(message.tool_call_id), part)
+                for part in message.content
+                if isinstance(part, ImagePart)
+            ]
         elif message.role == "assistant":
             entry: dict[str, Any] = {"role": "assistant", "content": message.text or None}
             if message.tool_calls:
@@ -63,6 +91,7 @@ def to_openai_messages(request: ChatRequest) -> list[dict]:
             out.append(entry)
         else:
             out.append({"role": "user", "content": _content(message)})
+    _flush_tool_images(out, pending)
     return out
 
 

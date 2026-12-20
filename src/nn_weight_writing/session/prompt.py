@@ -164,12 +164,22 @@ def system_prompt(
     return text
 
 
-def task_message(bundle: Bundle, blind: bool = False, labels: Sequence[str] = ()) -> str:
+_IMAGES = (
+    "Les exemples sont des images : appelle show_examples pour les voir. Leurs identifiants, "
+    "dans l'ordre :"
+)
+
+
+def task_message(
+    bundle: Bundle, blind: bool = False, labels: Sequence[str] = (), images: bool = False
+) -> str:
     """Description de tâche : description, encodeur, vocabulaire fermé, exemples non annotés.
 
     `blind` (story 4-7) : ni nom ni description de tâche, ni vocabulaire des types d'erreur ;
     encodeur sous son identifiant neutre (sans préfixe de tâche) et `labels`, les identifiants
     de classes que renvoie le décodeur du réseau (ceux que predict doit renvoyer).
+    `images` (tâche d'images, 4-2) : identifiants seuls, les pixels ne passent que par
+    `show_examples` ; sans exemple, la séance l'annonce. Sans objet en décompilation.
     """
     if blind:
         if not labels:
@@ -190,6 +200,16 @@ def task_message(bundle: Bundle, blind: bool = False, labels: Sequence[str] = ()
         return "\n".join(lines) + "\n"
     if labels:
         raise ValueError("labels réservés à une séance aveugle")
+    if images:
+        listing = (
+            [_IMAGES, "", *(e.id for e in bundle.examples)]
+            if bundle.examples
+            else ["Aucun exemple dans cette séance."]
+        )
+    else:
+        listing = [
+            json.dumps({"id": e.id, "raw": e.raw}, ensure_ascii=False) for e in bundle.examples
+        ]
     lines = [
         f"# Tâche : {bundle.task}",
         "",
@@ -203,7 +223,7 @@ def task_message(bundle: Bundle, blind: bool = False, labels: Sequence[str] = ()
         "",
         f"## Exemples non annotés ({len(bundle.examples)})",
         "",
-        *(json.dumps({"id": e.id, "raw": e.raw}, ensure_ascii=False) for e in bundle.examples),
+        *listing,
     ]
     return "\n".join(lines) + "\n"
 

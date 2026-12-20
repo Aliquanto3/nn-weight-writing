@@ -28,7 +28,11 @@ Mêmes données que S, mais l'agent ne connaît que 10 types d'erreurs ; les 5 a
 
 ## Images (lot 2)
 
-Formes synthétiques ; chiffres 8×8 de scikit-learn ; MNIST ; Fashion-MNIST. Licences vérifiées au lot 1 (CAP-1).
+MNIST seulement au lot 2 recadré (story 4-2) ; formes synthétiques, chiffres 8×8 de scikit-learn et Fashion-MNIST restent au backlog. Licences : constat `docs/verifications/1-4-licences-images.md`.
+
+- **MNIST, option B retenue le 2026-12-20 (Anaël)** : aucune image MNIST publiée. `nnww datagen mnist` télécharge les quatre fichiers IDX d'origine depuis le miroir de torchvision (`https://ossci-datasets.s3.amazonaws.com/mnist/`), contrôlés par sha256 codés en dur, dans un cache hors dépôt (`~/.cache/nn-weight-writing/mnist` par défaut). Sorties : `data/mnist/train` (60 000, ordre tiré par la graine, étiquettes pour C et le centroïde seulement), `data/mnist/session` (100 images tirées par la graine, sans étiquette), `data/mnist/noexamples` (vide), `heldout/mnist/eval` (10 000 images de test).
+- Identifiants `mnist:<train|test>:<index d'origine>` : c'est la seule trace d'une image dans `journal.jsonl`, les sorties de passe et les archives. Les images montrées à l'agent (`show_examples`) partent au modèle seulement ; le journal en garde la référence, le format et la place dans la planche.
+- Publiables : scores, scripts sans pixels recopiés, poids. Un script ou des poids signalés par l'audit de recouvrement (`pixel_overlap`) ne sont pas publiés.
 
 ## À vérifier au cadrage (CAP-1)
 

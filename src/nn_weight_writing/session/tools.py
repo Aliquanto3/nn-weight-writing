@@ -112,6 +112,17 @@ TOOLS: tuple[ToolSpec, ...] = (
 
 TOOLS_BY_NAME: dict[str, ToolSpec] = {tool.name: tool for tool in TOOLS}
 
+# Tâche d'images (story 4-2) : les exemples se voient par cet outil, en tête du catalogue. Il
+# renvoie des planches d'images au modèle ; le journal n'en garde que les identifiants.
+SHOW_EXAMPLES = ToolSpec(
+    "show_examples",
+    "Montre les exemples non annotés du paquet en images : planches de 10 exemples côte à côte, "
+    "de gauche à droite, dans l'ordre des identifiants renvoyés. N'est pas une passe.",
+    _object({}),
+    ALL_METHODS,
+    False,
+)
+
 # Lot à fichier (story 4-1) : freeze exige l'exactitude attendue par l'agent sur le réservé.
 PREDICTION_FIELD = "predicted_accuracy"
 PREDICTION_MIN, PREDICTION_MAX = 0.0, 100.0
@@ -154,27 +165,36 @@ def _with_prediction(tool: ToolSpec, blind: bool = False) -> ToolSpec:
 
 
 def tools_for(
-    method: Method | str, prediction: bool = False, blind: bool = False
+    method: Method | str,
+    prediction: bool = False,
+    blind: bool = False,
+    images: bool = False,
 ) -> tuple[ToolSpec, ...]:
     """Le catalogue est le même pour tous ; chaque outil déclare ses méthodes autorisées.
 
     `prediction` : séance d'un lot à fichier (freeze exige `predicted_accuracy`) ; `blind`
-    (story 4-7) : cette prédiction est un accord prévu avec le réseau, pas une exactitude.
+    (story 4-7) : cette prédiction est un accord prévu avec le réseau, pas une exactitude ;
+    `images` : tâche d'images (4-2), `show_examples` en tête du catalogue.
     """
     family = tool_family(method)
     tools = tuple(tool for tool in TOOLS if family in tool.methods)
+    if images:
+        tools = (SHOW_EXAMPLES, *tools)
     if not prediction:
         return tools
     return tuple(_with_prediction(tool, blind) for tool in tools)
 
 
 def catalogue(
-    method: Method | str, prediction: bool = False, blind: bool = False
+    method: Method | str,
+    prediction: bool = False,
+    blind: bool = False,
+    images: bool = False,
 ) -> tuple[ToolSchema, ...]:
     """Outils exposés au modèle, identiques pour le pilote API et le serveur MCP (AD-15)."""
     return tuple(
         ToolSchema(tool.name, tool.description, tool.input_schema)
-        for tool in tools_for(method, prediction, blind)
+        for tool in tools_for(method, prediction, blind, images)
     )
 
 

@@ -46,8 +46,10 @@ class Bundle:
         return frozenset(entry.id for entry in self.vocabulary)
 
 
-def read_examples(path: Path) -> list[Example]:
-    """Lit `id` et `raw` seulement ; refuse toute ligne qui porte une autre clé."""
+def read_examples(path: Path, *, allow_empty: bool = False) -> list[Example]:
+    """Lit `id` et `raw` seulement ; refuse toute ligne qui porte une autre clé.
+
+    `allow_empty` : jeu vide admis (condition sans exemple, story 4-2)."""
     examples: list[Example] = []
     seen: set[str] = set()
     with open(path, encoding="utf-8") as handle:
@@ -62,7 +64,7 @@ def read_examples(path: Path) -> list[Example]:
                 raise BundleError(f"ligne {number} : id absent ou en double")
             seen.add(record["id"])
             examples.append(Example(record["id"], record["raw"]))
-    if not examples:
+    if not examples and not allow_empty:
         raise BundleError("aucun exemple")
     return examples
 
@@ -88,12 +90,15 @@ def materialize_bundle(
     description: str,
     encoder: str,
     vocabulary: list[dict],
+    allow_empty: bool = False,
 ) -> Bundle:
-    """Écrit `bundle/` (`task.json`, `examples.jsonl`) dans un dossier neuf ou vide."""
+    """Écrit `bundle/` (`task.json`, `examples.jsonl`) dans un dossier neuf ou vide.
+
+    `allow_empty` : paquet sans exemple admis (jeu `empty_datasets` de la tâche, story 4-2)."""
     bundle_dir = Path(bundle_dir)
     if bundle_dir.exists() and any(bundle_dir.iterdir()):
         raise BundleError(f"paquet déjà matérialisé : {bundle_dir}")
-    examples = read_examples(examples_path)
+    examples = read_examples(examples_path, allow_empty=allow_empty)
     vocab = _vocabulary(vocabulary)
     bundle_dir.mkdir(parents=True, exist_ok=True)
     meta = {
@@ -113,7 +118,9 @@ def materialize_bundle(
 
 
 def read_bundle(bundle_dir: Path) -> Bundle:
-    """Lit le paquet : les outils de séance ne lisent que ce dossier (AD-2)."""
+    """Lit le paquet : les outils de séance ne lisent que ce dossier (AD-2).
+
+    Un paquet vide n'existe que si `materialize_bundle` l'a admis (`allow_empty`)."""
     bundle_dir = Path(bundle_dir)
     meta = json.loads((bundle_dir / TASK_FILE).read_text("utf-8"))
     if set(meta) != {"task", "description", "encoder", "vocabulary"}:
@@ -123,5 +130,5 @@ def read_bundle(bundle_dir: Path) -> Bundle:
         description=meta["description"],
         encoder=meta["encoder"],
         vocabulary=_vocabulary(meta["vocabulary"]),
-        examples=tuple(read_examples(bundle_dir / EXAMPLES_FILE)),
+        examples=tuple(read_examples(bundle_dir / EXAMPLES_FILE, allow_empty=True)),
     )

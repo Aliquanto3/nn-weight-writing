@@ -32,6 +32,8 @@ class TaskSpec:
     codec: Codec
     vocabulary: tuple[dict, ...]
     session_datasets: tuple[str, ...] = ("toy",)  # jeux autorisés pour `nnww session`
+    # Jeux de séance admis vides (story 4-2 : `noexamples`, condition « à la Goworek »).
+    empty_datasets: tuple[str, ...] = ()
 
 
 TASKS: dict[str, TaskSpec] = {}
@@ -83,3 +85,22 @@ def _register_legal() -> None:
 
 
 _register_legal()
+
+
+def _register_mnist() -> None:
+    """Tâche MNIST du lot 2 (4-2) : `session` (100 images) et `noexamples` (vide)."""
+    from nn_weight_writing.tasks.mnist import TASK as MNIST
+
+    register(
+        TaskSpec(
+            MNIST.name,
+            MNIST.description,
+            MNIST,
+            tuple(MNIST.vocabulary),
+            session_datasets=("session", "noexamples"),
+            empty_datasets=("noexamples",),
+        )
+    )
+
+
+_register_mnist()

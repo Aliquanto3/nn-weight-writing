@@ -76,7 +76,9 @@ Corrections de spec proposées (specs non modifiées) :
 
 ## Décision à demander à Anaël (MNIST)
 
-À consigner comme décision avant la story 2-1 ; ce constat ne la prend pas.
+**Décision consignée le 2026-12-20 (Anaël) : option B.** Aucune image MNIST publiée. Mise en œuvre par la story 4-2 (lot 2 recadré) : journaux, sorties de passe et archives à références `mnist:<jeu>:<index>` ; images montrées au modèle par `show_examples`, jamais journalisées ; scores, scripts sans pixels recopiés et poids publiables ; script ou poids signalés par l'audit de recouvrement (`pixel_overlap`) non publiés ; pas de figure d'exemple MNIST.
+
+Texte d'origine : à consigner comme décision avant la story 2-1 ; ce constat ne la prend pas.
 
 - **Option A, lever l'incertitude d'abord** : consulter `yann.lecun.com/exdb/mnist/` depuis un navigateur (ou une copie d'archive) et compléter ce constat. Conséquence : courte attente ; si la page déclare une licence, elle s'applique et l'option B ou C se choisit en connaissance de cause.
 - **Option B, ne publier aucun pixel MNIST** : MNIST reste utilisé en local et montré au LLM ; journaux MNIST avec référence au lieu des pixels (ou séances MNIST hors archive), refus de publier les poids ou scripts MNIST qui recopient des exemples (audit AD-19), pas de figure d'exemple MNIST. Conséquence : travail en plus en 2-1 (journal, AD-18) ; la reproductibilité des séances MNIST passe par les graines et le téléchargement ; les poids C et E restent publiables si Anaël accepte l'incertitude sur leur statut, sinon ils sont exclus aussi.
