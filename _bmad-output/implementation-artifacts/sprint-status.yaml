@@ -37,10 +37,11 @@ development_status:
   3-2-seances-transformer-ecrit-rapport-lot3: backlog
   epic-3-retrospective: optional
   epic-4: in-progress
-  4-1-prediction-scellee: in-progress
-  4-2-lot2-mnist-goworek: backlog
-  4-3-budget-passes: backlog
-  4-4-decompilation: backlog
+  4-1-prediction-scellee: done
+  4-2-lot2-mnist-goworek: in-progress
+  4-3-budget-passes: in-progress
+  4-4-decompilation: review
   4-5-minatar: backlog
-  4-6-methode-e: backlog
+  4-6-methode-e: in-progress
+  4-7-decompilation-aveugle: review
   epic-4-retrospective: optional
