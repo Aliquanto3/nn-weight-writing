@@ -485,7 +485,15 @@ def test_init_problems():
         "commandes chargées : ['/review']",
         "plugins tiers : ['superpowers']",
     ]
-    builtin = ["claude", "Explore", "general-purpose", "Plan", "statusline-setup"]
+    builtin = [
+        "claude",
+        "claude-code-guide",
+        "Explore",
+        "general-purpose",
+        "Plan",
+        "statusline-setup",
+        "web-fetch",
+    ]
     assert init_problems({**good, "agents": builtin}, names) == []
     assert init_problems({**good, "agents": [*builtin, "relecteur"]}, names) == [
         "agents hors intégrés : ['relecteur']"
