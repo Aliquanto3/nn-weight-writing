@@ -13,6 +13,7 @@ from conftest import (
     ENCODER,
     EXAMPLES,
     MANIFEST,
+    TASK,
     VOCABULARY,
     LenCodec,
     claude_model,
@@ -798,13 +799,14 @@ def test_blind_task_message_has_no_task_information(tmp_path):
     from nn_weight_writing.session.prompt import task_message
 
     bundle = _bundle(tmp_path)
-    text = task_message(bundle, blind=True)
-    for hidden in ("tache-secrete", "DESCRIPTION-SECRETE", "DESC-T1", "DESC-T2", "Tâche"):
+    text = task_message(bundle, blind=True, labels=("ok", "err"))
+    for hidden in ("tache-secrete", "DESCRIPTION-SECRETE", "DESC-T1", "DESC-T2", "Tâche", "T1"):
         assert hidden not in text
+    assert "test." not in text  # famille d'encodeur (préfixe de tâche) retirée
     lines = text.splitlines()
     assert lines[0] == "# Réseau à traduire"
-    assert f"Encodeur des entrées (fixé par le réseau) : {ENCODER}" in lines
-    assert "- T1" in lines and "- T2" in lines
+    assert "Encodeur des entrées (fixé par le réseau) : len@1" in lines
+    assert "- ok" in lines and "- err" in lines
     assert f"## Exemples non annotés ({len(EXAMPLES)})" in lines
     for example in bundle.examples:
         assert json.dumps({"id": example.id, "raw": example.raw}, ensure_ascii=False) in lines
@@ -831,6 +833,10 @@ def test_non_blind_task_message_is_unchanged(tmp_path):
         *(json.dumps({"id": e.id, "raw": e.raw}, ensure_ascii=False) for e in bundle.examples),
     ]
     assert task_message(bundle) == task_message(bundle, blind=False) == "\n".join(expected) + "\n"
+    with pytest.raises(ValueError, match="labels réservés"):
+        task_message(bundle, labels=("ok",))
+    with pytest.raises(ValueError, match="labels obligatoires"):
+        task_message(bundle, blind=True)
 
 
 def test_system_prompts_unchanged_without_blind():
@@ -865,8 +871,12 @@ def test_blind_case_session_end_to_end(tmp_path, monkeypatch, session_env):
     lots = tmp_path / "lots"
     write_lot_file(lots, LOT9 + BLIND_CASE.format(source=source_dir.name) + "blind = true\n")
     lot = load_lot(9, lots, LOT_MODELS)
-    code = 'def predict(raw):\n    return "ok"\n'
-    calls = [["submit_rules", {"code": code}], ["freeze", {"predicted_accuracy": 50}]]
+    code = 'print(MANIFEST)\ndef predict(raw):\n    return "ok"\n'
+    calls = [
+        ["submit_rules", {"code": code}],
+        ["run_on_examples", {}],
+        ["freeze", {"predicted_accuracy": 50}],
+    ]
     capture = scenario(
         monkeypatch, tmp_path, {"turns": [{"id": "m1", "usage": {}, "calls": calls}]}
     )
@@ -885,4 +895,85 @@ def test_blind_case_session_end_to_end(tmp_path, monkeypatch, session_env):
     assert opened["blind"] is True and opened["case_id"] == "toy-dec"
     system = (outcome.run_dir / "system_prompt.md").read_text("utf-8")
     assert "Méthode décompilation à l'aveugle" in system
-    assert "Tâche" not in capture.read_text("utf-8")
+    seen = json.loads(capture.read_text("utf-8"))
+    agent_text = json.dumps(
+        {k: seen[k] for k in ("stdin", "system_prompt", "tools")}, ensure_ascii=False
+    )
+    hidden = [TASK.description, *(v["description"] for v in VOCABULARY), "test.len", "Tâche"]
+    for secret in (*hidden, "T1", "T2", "description de tâche"):
+        assert secret not in agent_text
+    assert seen["system_prompt"] == system
+    lines = seen["stdin"].splitlines()
+    assert "- ok" in lines and "- err" in lines
+    assert "Encodeur des entrées (fixé par le réseau) : len@1" in lines
+    # MANIFEST vu par le code de passe : encodeur neutre ; le journal garde la vraie tâche.
+    passes = [r for r in read_journal(outcome.run_dir) if r["type"] == "pass"]
+    assert passes and opened["task"] == "toy"
+    logs = [
+        r["result"]["log"]
+        for r in read_journal(outcome.run_dir)
+        if r["type"] == "tool_call" and r["tool"] == "run_on_examples"
+    ]
+    assert any("'encoder': 'len@1'" in log for log in logs)
+    assert not any("test.len" in log for log in logs)
+
+
+def test_blind_common_text_announces_no_task_description():
+    from nn_weight_writing.session.prompt import _COMMON, system_prompt
+
+    blind = system_prompt("decompile", 5, prediction=True, blind=True)
+    assert "description de tâche" not in blind and "la description du réseau et les" in blind
+    plain = system_prompt("decompile", 5, prediction=True)
+    assert plain.startswith(_COMMON.format(pass_budget=5)) and "description de tâche" in plain
+    assert hashlib.sha256(_COMMON.encode()).hexdigest() == (
+        "5ab6d4e636789e85b83eec7cabda065dd35f7d78e12ede018761f6f977d17909"
+    )
+
+
+def test_blind_task_message_on_legal_s_lists_decoder_classes(tmp_path):
+    """Vraie tâche legal_s : labels = classes du décodeur, aucun type d'erreur ni préfixe."""
+    from nn_weight_writing.session.prompt import task_message
+
+    task = TASKS["legal_s"]
+    examples = write_examples(tmp_path / "examples.jsonl", EXAMPLES)
+    bundle = materialize_bundle(
+        examples,
+        tmp_path / "bundle",
+        task=task.name,
+        description=task.description,
+        encoder=task.codec.encoder_id,
+        vocabulary=list(task.vocabulary),
+    )
+    text = task_message(bundle, blind=True, labels=task.codec.class_ids)
+    lines = text.splitlines()
+    start = lines.index("## Labels possibles en sortie") + 2
+    labels = lines[start : lines.index("", start)]
+    assert labels == ["- real", "- fake"]
+    assert task.codec.decode(np.array([0.0, 1.0])) == "fake"
+    assert "Encodeur des entrées (fixé par le réseau) : chars@1" in lines
+    assert "legal" not in text and task.description not in text
+    for entry in task.vocabulary:
+        assert f"- {entry['id']}" not in lines and entry["description"] not in text
+
+
+def test_blind_service_exposes_a_neutral_manifest(tmp_path):
+    from nn_weight_writing.session.decompile import blind_manifest, neutral_encoder_id
+
+    assert neutral_encoder_id("legal.chars@1") == "chars@1"
+    assert neutral_encoder_id("chars@1") == "chars@1"
+    blind = make_decompile(tmp_path / "a", toy_source(tmp_path / "a" / "src"), blind=True)
+    assert blind._explore_names()["manifest"] == blind_manifest(MANIFEST)
+    assert blind._explore_names()["manifest"]["encoder"] == "len@1"
+    plain = make_decompile(tmp_path / "b", toy_source(tmp_path / "b" / "src"))
+    assert plain._explore_names()["manifest"] == MANIFEST
+
+
+def test_check_measures_a_blind_session(typed, heldout, tmp_path):
+    """decompile-check mesure une séance aveugle comme une autre (champ `blind` du journal)."""
+    session, source = decompiled(tmp_path, FAITHFUL)
+    path = session / "journal.jsonl"
+    lines = path.read_text("utf-8").splitlines()
+    opened = {**json.loads(lines[0]), "blind": True}
+    path.write_text("\n".join([json.dumps(opened), *lines[1:]]) + "\n", "utf-8")
+    record = check(session, source, heldout)
+    assert record["exact"] is True and record["agreement_network"]["rate"] == 1.0

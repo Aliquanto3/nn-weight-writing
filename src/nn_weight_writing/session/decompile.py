@@ -24,6 +24,19 @@ FROZEN_DIR = "frozen"
 JOURNAL_FILE = "journal.jsonl"
 
 
+def neutral_encoder_id(encoder: str) -> str:
+    """Identifiant d'encodeur sans préfixe de tâche (`legal.chars@1` -> `chars@1`), story 4-7.
+
+    La décompilation à l'aveugle le montre à l'agent (message de tâche et MANIFEST d'exploration).
+    """
+    return encoder.split(".", 1)[-1]
+
+
+def blind_manifest(manifest: dict) -> dict:
+    """Manifeste d'exploration aveugle : même contenu, encodeur sous son identifiant neutre."""
+    return {**manifest, "encoder": neutral_encoder_id(manifest["encoder"])}
+
+
 class SourceRunRefused(ValueError):
     """Réseau source absent, non gelé, aux empreintes divergentes ou d'une autre tâche."""
 
@@ -116,10 +129,13 @@ def encoding_table(encode, raws: list) -> dict[str, list]:
     return table
 
 
-def sandbox_payload(source: SourceNetwork, encode, raws: list) -> dict:
-    """Charge utile d'exploration : poids, manifeste et codec, aucune donnée annotée."""
+def sandbox_payload(source: SourceNetwork, encode, raws: list, blind: bool = False) -> dict:
+    """Charge utile d'exploration : poids, manifeste et codec, aucune donnée annotée.
+
+    `blind` (story 4-7) : encodeur du manifeste sans préfixe de tâche.
+    """
     return {
-        "manifest": source.manifest,
+        "manifest": blind_manifest(source.manifest) if blind else source.manifest,
         "weights": {key: array.tolist() for key, array in source.weights.items()},
         "encodings": encoding_table(encode, raws),
         "n_inputs": source.n_inputs,

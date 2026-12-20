@@ -212,7 +212,9 @@ def run_session(
             blind=blind,
         )
         service = ToolService(run_dir, task.codec, info, protocol, source=source)
-        task_text = prompt.task_message(bundle, blind=blind)
+        # Aveugle (story 4-7) : labels = classes du décodeur du réseau, pas le vocabulaire.
+        labels = tuple(task.codec.class_ids) if blind else ()
+        task_text = prompt.task_message(bundle, blind=blind, labels=labels)
         if model.driver == "claude_code":
             ClaudeCodeDriver(
                 model,

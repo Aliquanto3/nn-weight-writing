@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Sequence
 
+from nn_weight_writing.session.decompile import neutral_encoder_id
 from nn_weight_writing.session.tools import Method, check_size_target, size_window
 from nn_weight_writing.tasks.io import Bundle
 
@@ -33,6 +35,10 @@ au-delà de 8 Ko de chaînes ou de 512 nombres. Ces appels sont refusés. La rec
 dans le code est détectée et publiée.
 - La séance se termine quand tu appelles freeze, ou dès que tu réponds sans appeler d'outil.
 """
+
+# Décompilation à l'aveugle (story 4-7) : aucune description de tâche n'est annoncée.
+_COMMON_SEEN = "la description de tâche et les exemples"
+_COMMON_BLIND = _COMMON.replace(_COMMON_SEEN, "la description du réseau et les exemples")
 
 _METHODS = {
     Method.A_LITERAL: """\
@@ -137,8 +143,9 @@ def system_prompt(
     check_size_target(method, size_target)
     if blind and method is not Method.DECOMPILE:
         raise ValueError("blind réservé à la méthode decompile")
+    common = _COMMON_BLIND if blind else _COMMON
     body = _DECOMPILE_BLIND if blind else _METHODS[method]
-    text = _COMMON.format(pass_budget=pass_budget) + "\n" + body
+    text = common.format(pass_budget=pass_budget) + "\n" + body
     if size_target is not None:
         text += "\n" + _size_line(size_target)
     if pass_budget == 0:
@@ -148,27 +155,32 @@ def system_prompt(
     return text
 
 
-def task_message(bundle: Bundle, blind: bool = False) -> str:
+def task_message(bundle: Bundle, blind: bool = False, labels: Sequence[str] = ()) -> str:
     """Description de tâche : description, encodeur, vocabulaire fermé, exemples non annotés.
 
-    `blind` (story 4-7) : ni description, ni nom de tâche, ni descriptions du vocabulaire ;
-    le vocabulaire n'est plus que la liste des labels possibles en sortie.
+    `blind` (story 4-7) : ni nom ni description de tâche, ni vocabulaire des types d'erreur ;
+    encodeur sous son identifiant neutre (sans préfixe de tâche) et `labels`, les identifiants
+    de classes que renvoie le décodeur du réseau (ceux que predict doit renvoyer).
     """
     if blind:
+        if not labels:
+            raise ValueError("labels obligatoires pour une séance aveugle")
         lines = [
             "# Réseau à traduire",
             "",
-            f"Encodeur des entrées (fixé par le réseau) : {bundle.encoder}",
+            f"Encodeur des entrées (fixé par le réseau) : {neutral_encoder_id(bundle.encoder)}",
             "",
             "## Labels possibles en sortie",
             "",
-            *(f"- {entry.id}" for entry in bundle.vocabulary),
+            *(f"- {label}" for label in labels),
             "",
             f"## Exemples non annotés ({len(bundle.examples)})",
             "",
             *(json.dumps({"id": e.id, "raw": e.raw}, ensure_ascii=False) for e in bundle.examples),
         ]
         return "\n".join(lines) + "\n"
+    if labels:
+        raise ValueError("labels réservés à une séance aveugle")
     lines = [
         f"# Tâche : {bundle.task}",
         "",
