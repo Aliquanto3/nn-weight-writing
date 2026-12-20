@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import tomllib
 
 import pytest
 
@@ -149,7 +150,10 @@ def test_lot_without_file_is_none(tmp_path):
 
     assert load_lot(9, tmp_path) is None
     assert load_lot(1) is None  # le lot 1 (jouet) n'a pas de fichier
-    assert not list(LOTS_DIR.glob("lot-*.toml"))  # aucun fichier de lot réel dans cette story
+    # Fichiers de lot réels (lot 7 : méthode E, hors séance, sans [[case]]) : [lot].id = nom.
+    for path in LOTS_DIR.glob("lot-*.toml"):
+        head = tomllib.loads(path.read_text("utf-8"))["lot"]
+        assert f"lot-{head['id']}.toml" == path.name
 
 
 @pytest.mark.parametrize(

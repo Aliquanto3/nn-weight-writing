@@ -116,13 +116,14 @@ def build_table(records: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def _frozen_sample(run_dir: Path) -> str | None:
-    """Mode de tirage d'un réseau déjà gelé (reprise) ; refuse un tirage d'un autre protocole."""
+def _frozen_sample(run_dir: Path, n: int, seed: int) -> dict:
+    """Tirage d'un réseau déjà gelé (reprise) ; refuse un autre protocole, N ou graine."""
     dataset = json.loads((run_dir / "run.json").read_text("utf-8"))["dataset"]
-    mode = (dataset.get("sample") or {}).get("mode")
-    if mode != SAMPLE:
-        raise ValueError(f"{run_dir} : tirage {mode!r}, attendu {SAMPLE!r} ; dossier à écarter")
-    return mode
+    sample = dataset.get("sample") or {}
+    got = (sample.get("mode"), sample.get("n"), sample.get("seed"))
+    if got != (SAMPLE, n, seed):
+        raise ValueError(f"{run_dir} : tirage {got!r}, attendu {(SAMPLE, n, seed)!r} ; à écarter")
+    return sample
 
 
 def run(args: argparse.Namespace) -> int:
@@ -140,7 +141,7 @@ def run(args: argparse.Namespace) -> int:
                     run_dir = retrain_dir(args.root / "runs", LOT, row["session"], init, n, seed)
                     seconds = None  # gelé avant un arrêt : mesuré seulement, pas réentraîné
                     if (run_dir / "run.json").is_file():
-                        _frozen_sample(run_dir)
+                        _frozen_sample(run_dir, n, seed)
                     else:
                         start = time.perf_counter()
                         run_dir = retrain(
