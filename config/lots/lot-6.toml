@@ -1,0 +1,55 @@
+# Lot 6 : décompilation des réseaux écrits du lot 1 en Python (story 4-4, piste 3).
+# Pré-enregistrement commité avant la première séance. Prédictions de l'expérimentateur écrites
+# le 2026-12-20, avant toute séance : exactitude du programme sur heldout/legal_s/eval, d'après
+# l'exactitude des réseaux sources (docs/experiences/1-10-s-sonnet.md : 94,9 / 85,8 / 93,0 / 98,4 %).
+# Une séance par réseau source, Sonnet 5.5 par le pilote Claude Code (0 $ facturé).
+
+[lot]
+id = 6
+title = "Décompilation : les 4 réseaux A-programme 10^5 du lot 1 traduits en Python"
+cap_usd = 10.0
+
+[thresholds]
+decompile_exact_agreement = 0.99  # traduction exacte : accord programme / réseau >= 99 % sur le réservé
+literal_payload_max = 512         # au-delà, drapeau de recopie de poids, jugé avant conclusion
+hypothesis = "au moins 2 réseaux sur 4 traduits exactement ; accord programme / règles B du lot 1 >= 90 % pour ceux-là"
+
+[[case]]
+id = "S-dec-Aprog-1e5-sonnet-t1"
+task = "legal_s"
+dataset = "session"
+method = "decompile"
+model = "sonnet-5.5"
+attempts = 1
+source_run = "legal_s-A-program-1e5-sonnet-5.5-t1-20261106T062003Z"
+predicted_accuracy = 93
+
+[[case]]
+id = "S-dec-Aprog-1e5-sonnet-t2"
+task = "legal_s"
+dataset = "session"
+method = "decompile"
+model = "sonnet-5.5"
+attempts = 1
+source_run = "legal_s-A-program-1e5-sonnet-5.5-t2-20261106T062355Z"
+predicted_accuracy = 83
+
+[[case]]
+id = "S-dec-Aprog-1e5-sonnet-t3"
+task = "legal_s"
+dataset = "session"
+method = "decompile"
+model = "sonnet-5.5"
+attempts = 1
+source_run = "legal_s-A-program-1e5-sonnet-5.5-t3-20261106T062619Z"
+predicted_accuracy = 91
+
+[[case]]
+id = "S-dec-Aprog-1e5-fable-t1"
+task = "legal_s"
+dataset = "session"
+method = "decompile"
+model = "sonnet-5.5"
+attempts = 1
+source_run = "legal_s-A-program-1e5-fable-5.1-t1-20261106T074549Z"
+predicted_accuracy = 94
