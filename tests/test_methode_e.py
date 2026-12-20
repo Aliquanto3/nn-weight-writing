@@ -145,9 +145,70 @@ def test_table_on_a_small_fake_set():
     records = [rec("written", s, c) for s, c in enumerate([95, 91, 85, 99, 95])]
     records += [rec("random", s, c) for s, c in enumerate([60, 70, 92, 50, 90])]
     text = methode_e.build_table(records)
-    # E : moyenne 93,0, é.-t. de population 4,7 ; 1 échec sur 5 ; aléatoire : 72,4 ; 3/5.
+    # Calcul à la main, é.-t. d'échantillon (n - 1) : E, écarts 2, -2, -8, 6, 2 -> 112 / 4 = 28,
+    # racine 5,29 ; aléatoire, somme des carrés 1 355,2 / 4 = 338,8, racine 18,41.
     assert (
-        "| net | 64 | 93.0 ± 4.7 ; 1/5 ; [0.04, 0.62] | 72.4 ± 16.5 ; 3/5 ; [0.23, 0.88] | +20.6 |"
+        "| net | 64 | 93.0 ± 5.3 ; 1/5 ; [0.04, 0.62] | 72.4 ± 18.4 ; 3/5 ; [0.23, 0.88] | +20.6 |"
         in text
     )
     assert "| 64 | +20.6 | 1 |" in text
+
+
+def _sample(run_dir: Path) -> dict:
+    return json.loads((run_dir / "run.json").read_text("utf-8"))["dataset"]["sample"]
+
+
+def test_seeded_sample_depends_on_the_seed_and_is_paired(legal_root, source, tmp_path):
+    data = legal_root / "data" / "legal_s" / "train"
+    kw = {"n": 64, "runs_root": tmp_path, "lot": "e", "sample": "seeded"}
+    w0 = _sample(retrain(source, data, seed=0, init="written", **kw))
+    r0 = _sample(retrain(source, data, seed=0, **kw))
+    w1 = _sample(retrain(source, data, seed=1, init="written", **kw))
+    assert w0 == r0  # E et aléatoire à même graine : mêmes exemples
+    assert w0["indices_sha256"] != w1["indices_sha256"]  # autre graine, autre tirage
+    assert (w0["mode"], w0["seed"], w0["n"]) == ("seeded", 0, 64)
+    first = retrain(source, data, n=64, seed=0, runs_root=tmp_path, lot="f")
+    assert "sample" not in json.loads((first / "run.json").read_text("utf-8"))["dataset"]
+
+
+def _table(tmp_path: Path, source: Path, correct: int, n: int) -> Path:
+    cells = ["Sonnet 5.5", "legal_s", "A-program 10^5", "1", "frozen", "1", "6", "98018"]
+    cells += [f"{correct}/{n} (x %)", "0.3", "163", "aucun", "x", f"`runs/1/{source.name}`"]
+    table = tmp_path / "table.md"
+    table.write_text("| " + " | ".join(cells) + " |\n", encoding="utf-8")
+    return table
+
+
+def test_run_measures_a_frozen_cell_without_a_line(legal_root, source, tmp_path):
+    table = str(_table(tmp_path, source, 1, 1))
+    argv = ["run", "--table", table, "--runs-from", str(source.parent),
+            "--root", str(legal_root), "--n", "256", "--seeds", "3"]  # fmt: skip
+    assert methode_e.main(argv) == 0
+    out = legal_root / "runs" / "7" / "methode-e.jsonl"
+    lines = [r for r in read_jsonl(out) if r["n"] == 256]
+    weights = {r["run"]: (legal_root / "runs" / "7" / "train" / r["run"] / "frozen" /
+                          "weights.npz").read_bytes() for r in lines}  # fmt: skip
+    kept = [line for line in out.read_text("utf-8").splitlines() if '"n": 256' not in line]
+    out.write_text("".join(f"{line}\n" for line in kept), encoding="utf-8")
+    assert methode_e.main(argv) == 0  # relance : lignes rajoutées, rien de réentraîné
+    again = [r for r in read_jsonl(out) if r["n"] == 256]
+    assert sorted(r["init"] for r in again) == ["random", "written"]
+    assert all(r["seconds"] is None for r in again)
+    assert [r["accuracy"] for r in again] == [r["accuracy"] for r in lines]
+    for name, blob in weights.items():
+        path = legal_root / "runs" / "7" / "train" / name / "frozen" / "weights.npz"
+        assert path.read_bytes() == blob
+
+
+def test_check_start_matches_the_lot_1_accuracy(legal_root, source, tmp_path, capsys):
+    held = legal_root / "heldout" / "legal_s" / "eval"
+    acc = measure(source, "legal_s", held)["all"]
+    before = sorted(p.name for p in source.parent.iterdir())
+    argv = ["check-start", "--runs-from", str(source.parent), "--root", str(legal_root)]
+    ok = _table(tmp_path, source, acc["correct"], acc["n"])
+    assert methode_e.main([*argv, "--table", str(ok)]) == 0
+    assert capsys.readouterr().out.startswith("ok ")
+    bad = _table(tmp_path, source, acc["correct"] - 1, acc["n"])
+    assert methode_e.main([*argv, "--table", str(bad)]) == 1
+    assert "ÉCART" in capsys.readouterr().out
+    assert sorted(p.name for p in source.parent.iterdir()) == before  # rien écrit à côté

@@ -16,6 +16,7 @@ Mesurer si des poids écrits par un LLM font un meilleur départ pour l'entraîn
 - Réseaux de départ : les réseaux A **comptés** du lot 1 sur `legal_s`, A-programme 10⁵ (Sonnet t1–t3, Fable t1) et A-littéral 10⁴ (Sonnet t1–t3, Fable t1) : 8 réseaux. Liste et dossiers : tableau des séances A de `docs/experiences/1-10-s-sonnet.md` (même lecture que `scripts/reentrainement.py`, `parse_table`), artefacts dans `.claude/worktrees/1-10s/runs/1/` ; `retrain` vérifie les empreintes (ne jamais lire un dossier rejoué non compté).
 - Deux départs par réseau, même architecture (manifeste du réseau gelé) : **E** = poids écrits ; **aléatoire** = initialisation par défaut de `retrain` (témoin « même réseau » du lot 1).
 - N = 64, 256, 1 024, 8 192 ; graines 0 à 4 (5). Pour E, la graine ne change que le tirage et l'ordre des exemples ; pour l'aléatoire, aussi l'initialisation.
+- Tirage (arbitrage de revue) : N exemples tirés sans remise selon (graine, N) seulement, donc **identiques pour E et l'aléatoire à graine égale** (appariement) ; ordre des lots fonction de la graine. `retrain(sample="seeded")`, défaut `first` (N premiers) inchangé pour le lot 1 ; `run.json` porte `dataset.sample` (mode, graine, N, empreinte SHA-256 des indices).
 - Hyperparamètres : ceux de `config/train.toml` pour `legal_s` (adam, lr 0,01, 100 époques, lot 64), **sans réglage** ; section `[e]` éventuelle seulement pour la liste des N et des graines. Réserve à écrire dans le compte rendu : lr non réglé pour l'affinage.
 - Échec = exactitude réservée finale < 90 % sur `heldout/legal_s` ; fiabilité = part des graines en échec, avec intervalle de Wilson à 95 %.
 
@@ -42,3 +43,17 @@ Mesurer si des poids écrits par un LLM font un meilleur départ pour l'entraîn
 ## Exécution (orchestrateur, après revue)
 
 Locale, CPU, 0 $ : 8 réseaux × 4 N × 5 graines × 2 départs = 320 entraînements.
+
+## Revue
+
+### Passe 1 (2026-12-20, SHA revu b1dd2da, CI absente)
+
+Branche rebasée sur origin/main (473490c), un commit, aucun perdu. Pas de CI de branche (branche non poussée avant la revue) : tests locaux.
+
+- Important · medium · second avis · corrigé · `examples[:n]` donnait le même sous-ensemble pour toutes les graines, contre la décision validée : `sample="seeded"` (tirage par graine, apparié E / aléatoire, écrit dans `run.json`), défaut inchangé pour le lot 1 ; test `test_seeded_sample_depends_on_the_seed_and_is_paired`.
+- Important · low · second avis · corrigé · reprise : réseau gelé sans ligne jsonl → `FileExistsError` ; désormais mesuré sans réentraînement (`seconds` vide), tirage vérifié ; test `test_run_measures_a_frozen_cell_without_a_line`.
+- Nit · low · second avis · corrigé · `table` exigeait PyTorch : imports paresseux, `read_jsonl` local ; vérifié avec `torch` bloqué.
+- Nit · low · second avis · corrigé · écart-type de population → écart-type d'échantillon (n − 1), doc à jour ; oracle du test recalculé à la main.
+- Important · low · second avis · corrigé · critère « 0 époque = lot 1 » non vérifiable sur les vrais réseaux : sous-commande `check-start` (dossier temporaire, rien sous `runs/`) ; exécutée sur les 8 réseaux du lot 1 : 8/8 identiques (3797, 3430, 3722, 2318, 2651, 2254, 3935, 3517 sur 4 000) ; test `test_check_start_matches_the_lot_1_accuracy`.
+- Vérifié sans constat : sélection des 8 réseaux sur le vrai tableau 1-10 (dossiers présents), départ écrit exact (poids identiques à 0 époque), réservé jamais lu pour l'entraînement (garde `heldout`, mesure après gel), Wilson (0/5 → [0, 0,4345] connu), `runs/1` lu seulement (empreintes vérifiées, aucune écriture).
+- Nit · low · relecteur · reporté · `config/lots/lot-7.toml` (prédictions, commit `Exp:` à part) absent de la branche : à commiter par l'orchestrateur avant le premier `run`, comme prévu par la spec.

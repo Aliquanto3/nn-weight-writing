@@ -8,6 +8,7 @@ l'architecture gelée d'une séance depuis des poids aléatoires (C « même ré
 
 from __future__ import annotations
 
+import hashlib
 import json
 import tomllib
 from collections.abc import Callable
@@ -36,6 +37,7 @@ TRAIN_PATH = CONFIG_DIR / "train.toml"
 BASELINE = "C"
 BASELINE_PREPARED = "F"  # C avec entrées préparées (CAP-7)
 INITS = ("random", "written")  # départ de `retrain` ; « written » = méthode E
+SAMPLES = ("first", "seeded")  # exemples : les N premiers, ou N tirés selon la graine (lot 7)
 HELDOUT_DIR = "heldout"  # AD-12 : jamais lu pour entraîner (protocole-ecriture.md)
 
 AnyTask = ToyTask | LegalTask
@@ -178,7 +180,10 @@ def _fit_and_freeze(
     config: TrainConfig,
     extra: dict | None = None,
     init_weights: dict[str, np.ndarray] | None = None,
+    sample: str = "first",
 ) -> Path:
+    if sample not in SAMPLES:
+        raise ValueError(f"sample {sample!r} inconnu (attendu : {SAMPLES})")
     task = get_task(task_name)
     data_dir = Path(data_dir)
     if HELDOUT_DIR in data_dir.resolve().parts:
@@ -190,7 +195,20 @@ def _fit_and_freeze(
     if not 1 <= n <= len(examples):
         raise ValueError(f"n={n} hors de 1..{len(examples)} (taille du jeu {data_dir})")
     encode = _encode_for(task, manifest["encoder"])
-    chosen = examples[:n]
+    extra = dict(extra or {})
+    if sample == "seeded":
+        # Tirage sans remise fonction de (graine, N) seulement : identique pour E et aléatoire à
+        # graine égale (appariement) ; l'ordre des lots suit aussi la graine (`train_network`).
+        picked = np.sort(np.random.default_rng(seed).choice(len(examples), size=n, replace=False))
+        chosen = [examples[int(i)] for i in picked]
+        extra["sample"] = {
+            "mode": "seeded",
+            "seed": seed,
+            "n": n,
+            "indices_sha256": hashlib.sha256(picked.astype("<i8").tobytes()).hexdigest(),
+        }
+    else:
+        chosen = examples[:n]
     inputs = np.stack([encode(e.raw) for e in chosen])
     index = {cid: i for i, cid in enumerate(task.class_ids)}
     targets = np.array([index[labels[e.id].label] for e in chosen], dtype=np.int64)
@@ -200,7 +218,7 @@ def _fit_and_freeze(
         "files": {
             name: sha256_file(data_dir / name) for name in ("examples.jsonl", "labels.jsonl")
         },
-        **(extra or {}),
+        **extra,
     }
     freeze_run(
         run_dir,
@@ -258,13 +276,16 @@ def retrain(
     lot: str,
     config_path: Path | None = None,
     init: str = "random",
+    sample: str = "first",
 ) -> Path:
     """C « même réseau » : réentraîne l'architecture gelée d'une séance, poids aléatoires.
 
     Les empreintes de la séance sont vérifiées d'abord ; seul le manifeste est gardé, jamais ses
     poids, sauf avec `init="written"` (méthode E) : l'entraînement part des poids gelés (copie
     en mémoire, la séance n'est jamais écrite). Dossier : `<runs_root>/<lot>/train/
-    <séance>-retrain-n{N}-s{seed}` (aléatoire) ou `<séance>-written-n{N}-s{seed}`.
+    <séance>-retrain-n{N}-s{seed}` (aléatoire) ou `<séance>-written-n{N}-s{seed}`
+    (`retrain_dir`). `sample="seeded"` (lot 7) : N exemples tirés selon la graine, tirage écrit
+    dans `run.json` (`dataset.sample`) ; défaut `first` : les N premiers (lot 1).
     """
     if init not in INITS:
         raise ValueError(f"init {init!r} inconnu (attendu : {INITS})")
@@ -287,10 +308,7 @@ def retrain(
         _, init_weights = network.load(session_dir / FROZEN_DIR)
         extra["init"] = "written"
         extra["init_weights_sha256"] = files[WEIGHTS_NAME]
-        stem = "written"
-    else:
-        stem = "retrain"
-    run_dir = Path(runs_root) / lot / "train" / f"{session_dir.name}-{stem}-n{n}-s{seed}"
+    run_dir = retrain_dir(runs_root, lot, session_dir.name, init, n, seed)
     return _fit_and_freeze(
         task_name,
         manifest,
@@ -302,4 +320,11 @@ def retrain(
         config=config,
         extra=extra,
         init_weights=init_weights,
+        sample=sample,
     )
+
+
+def retrain_dir(runs_root: Path, lot: str, session: str, init: str, n: int, seed: int) -> Path:
+    """Dossier d'un réentraînement : `<runs_root>/<lot>/train/<séance>-<retrain|written>-…`."""
+    stem = "written" if init == "written" else "retrain"
+    return Path(runs_root) / lot / "train" / f"{session}-{stem}-n{n}-s{seed}"

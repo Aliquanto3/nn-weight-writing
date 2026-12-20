@@ -1,39 +1,61 @@
 """Méthode E sur S (story 4-6, lot 7) : affinage par gradient des réseaux A écrits du lot 1.
 
-Usage : uv run --group train python scripts/methode_e.py run --table <compte-rendu 1-10.md>
+Usage : uv run --group train python scripts/methode_e.py check-start --table <compte-rendu 1-10.md>
+            --runs-from <dossier runs/1 des séances> [--root .]
+        uv run --group train python scripts/methode_e.py run --table <compte-rendu 1-10.md>
             --runs-from <dossier runs/1 des séances> [--root .] [--n 64 256 1024 8192]
             [--seeds 0 1 2 3 4]
-        uv run python scripts/methode_e.py table [--root .]
+        uv run python scripts/methode_e.py table [--root .]   (sans PyTorch)
 
 Réseaux de départ : les séances A comptées de `legal_s` (A-programme 10^5 et A-littéral 10^4),
 lues par `parse_table` de `reentrainement.py` (lecture seule, empreintes vérifiées par `retrain`).
 Deux départs par réseau et par (N, graine) : `written` (poids gelés) et `random` (témoin « même
-réseau »). Hyperparamètres de `config/train.toml`, sans réglage. Sorties sous `runs/7/` ; reprise :
-une ligne de `runs/7/methode-e.jsonl` existante n'est pas refaite. Échec : exactitude réservée
-finale (`measure`, même code que C) < 90 %.
+réseau »). N exemples tirés sans remise selon la graine, mêmes indices pour les deux départs
+(`sample="seeded"`, tirage dans `run.json`). Hyperparamètres de `config/train.toml`, sans
+réglage. Sorties sous `runs/7/` ; reprise : une ligne de `runs/7/methode-e.jsonl` existante n'est
+pas refaite, un réseau gelé sans ligne est mesuré sans réentraînement. Échec : exactitude réservée
+finale (`measure`, même code que C) < 90 %. `check-start` : départ écrit gelé à 0 époque dans un
+dossier temporaire, exactitude comparée à celle du lot 1 (tableau 1-10), rien écrit sous `runs/`.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import statistics
 import sys
+import tempfile
 import time
 from collections import defaultdict
 from pathlib import Path
 
-from nn_weight_writing.baselines.curve import append_jsonl, measure, read_jsonl
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from reentrainement import parse_table  # noqa: E402
 
 LOT = "7"
 TASK = "legal_s"
 CASES = ("A-program 10^5", "A-literal 10^4")
 INITS = ("written", "random")
+SAMPLE = "seeded"
 FAIL_BELOW = 0.9
 DEFAULT_N = (64, 256, 1024, 8192)
 DEFAULT_SEEDS = (0, 1, 2, 3, 4)
+ZERO_EPOCH_TOML = (
+    '[defaults]\noptimizer = "adam"\nlearning_rate = 0.01\nepochs = 0\nbatch_size = 64\n'
+    f"n_values = [64]\nseeds = [0]\n[tasks.{TASK}]\nhidden = [32]\nepochs = 0\n"
+)
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    """Copie de `curve.read_jsonl`, pour que `table` tourne sans PyTorch."""
+    if not path.is_file():
+        return []
+    return [json.loads(line) for line in path.read_text("utf-8").splitlines() if line.strip()]
+
+
+def _rows(table: Path) -> list[dict]:
+    from reentrainement import parse_table  # importe PyTorch (via `retrain`)
+
+    return select_rows(parse_table(table.read_text("utf-8")))
 
 
 def select_rows(rows: list[dict]) -> list[dict]:
@@ -58,10 +80,12 @@ def _acc(record: dict) -> float:
 
 
 def _cell(values: list[float]) -> str:
+    """Moyenne ± écart-type d'échantillon (n - 1) en %, échecs, Wilson 95 % des échecs."""
     fails = sum(v < FAIL_BELOW for v in values)
     lo, hi = wilson(fails, len(values))
-    mean, sd = statistics.fmean(values), statistics.pstdev(values)
-    return f"{100 * mean:.1f} ± {100 * sd:.1f} ; {fails}/{len(values)} ; [{lo:.2f}, {hi:.2f}]"
+    mean = statistics.fmean(values)
+    sd = f"{100 * statistics.stdev(values):.1f}" if len(values) > 1 else "n/a"
+    return f"{100 * mean:.1f} ± {sd} ; {fails}/{len(values)} ; [{lo:.2f}, {hi:.2f}]"
 
 
 def build_table(records: list[dict]) -> str:
@@ -92,28 +116,44 @@ def build_table(records: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def _frozen_sample(run_dir: Path) -> str | None:
+    """Mode de tirage d'un réseau déjà gelé (reprise) ; refuse un tirage d'un autre protocole."""
+    dataset = json.loads((run_dir / "run.json").read_text("utf-8"))["dataset"]
+    mode = (dataset.get("sample") or {}).get("mode")
+    if mode != SAMPLE:
+        raise ValueError(f"{run_dir} : tirage {mode!r}, attendu {SAMPLE!r} ; dossier à écarter")
+    return mode
+
+
 def run(args: argparse.Namespace) -> int:
-    from nn_weight_writing.baselines.train import retrain  # PyTorch : import paresseux
+    from nn_weight_writing.baselines.curve import append_jsonl, measure  # PyTorch
+    from nn_weight_writing.baselines.train import retrain, retrain_dir
 
     out = args.root / "runs" / LOT / "methode-e.jsonl"
     done = {(r["session"], r["init"], r["n"], r["seed"]) for r in read_jsonl(out)}
-    for row in select_rows(parse_table(args.table.read_text("utf-8"))):
+    for row in _rows(args.table):
         for n in args.n:
             for seed in args.seeds:
                 for init in INITS:
                     if (row["session"], init, n, seed) in done:
                         continue
-                    start = time.perf_counter()
-                    run_dir = retrain(
-                        args.runs_from / row["session"],
-                        args.root / "data" / TASK / "train",
-                        n=n,
-                        seed=seed,
-                        runs_root=args.root / "runs",
-                        lot=LOT,
-                        init=init,
-                    )
-                    seconds = round(time.perf_counter() - start, 2)
+                    run_dir = retrain_dir(args.root / "runs", LOT, row["session"], init, n, seed)
+                    seconds = None  # gelé avant un arrêt : mesuré seulement, pas réentraîné
+                    if (run_dir / "run.json").is_file():
+                        _frozen_sample(run_dir)
+                    else:
+                        start = time.perf_counter()
+                        run_dir = retrain(
+                            args.runs_from / row["session"],
+                            args.root / "data" / TASK / "train",
+                            n=n,
+                            seed=seed,
+                            runs_root=args.root / "runs",
+                            lot=LOT,
+                            init=init,
+                            sample=SAMPLE,
+                        )
+                        seconds = round(time.perf_counter() - start, 2)
                     accuracy = measure(run_dir, TASK, args.root / "heldout" / TASK / "eval")
                     append_jsonl(
                         out,
@@ -131,9 +171,39 @@ def run(args: argparse.Namespace) -> int:
     return 0
 
 
+def check_start(args: argparse.Namespace) -> int:
+    """Départ écrit à 0 époque : même exactitude réservée que le lot 1 (contrôle de non-dérive)."""
+    from nn_weight_writing.baselines.curve import measure  # PyTorch
+    from nn_weight_writing.baselines.train import retrain
+
+    status = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        config = Path(tmp) / "train.toml"
+        config.write_text(ZERO_EPOCH_TOML, encoding="utf-8")
+        for row in _rows(args.table):
+            run_dir = retrain(
+                args.runs_from / row["session"],
+                args.root / "data" / TASK / "train",
+                n=64,
+                seed=0,
+                runs_root=Path(tmp) / "runs",
+                lot="check",
+                config_path=config,
+                init="written",
+                sample=SAMPLE,
+            )
+            got = measure(run_dir, TASK, args.root / "heldout" / TASK / "eval")["all"]
+            ok = (got["correct"], got["n"]) == (row["session_correct"], row["session_n"])
+            status |= not ok
+            expected = f"{row['session_correct']}/{row['session_n']}"
+            verdict = "ok" if ok else "ÉCART"
+            print(f"{verdict} {row['session']} : {got['correct']}/{got['n']} (lot 1 : {expected})")
+    return status
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("action", choices=["run", "table"])
+    parser.add_argument("action", choices=["run", "table", "check-start"])
     parser.add_argument("--table", type=Path)
     parser.add_argument("--runs-from", type=Path)
     parser.add_argument("--root", type=Path, default=Path("."))
@@ -144,8 +214,8 @@ def main(argv: list[str] | None = None) -> int:
         print(build_table(read_jsonl(args.root / "runs" / LOT / "methode-e.jsonl")))
         return 0
     if not args.table or not args.runs_from:
-        parser.error("run exige --table et --runs-from")
-    return run(args)
+        parser.error(f"{args.action} exige --table et --runs-from")
+    return check_start(args) if args.action == "check-start" else run(args)
 
 
 if __name__ == "__main__":
