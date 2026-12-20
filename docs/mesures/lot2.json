@@ -1,0 +1,1368 @@
+{
+  "baselines": [
+    {
+      "accuracy_mean": 0.683633,
+      "accuracy_sd": 0.007954,
+      "baseline": "C",
+      "chemin": "",
+      "cross": {},
+      "encoder": "mnist.pixels@1",
+      "evaluated": 3,
+      "groups": {
+        "fake_known": null,
+        "held_out": null,
+        "real": null
+      },
+      "n": 64,
+      "per_seed": [
+        {
+          "accuracy": {
+            "correct": 6910,
+            "n": 10000
+          },
+          "seed": 0
+        },
+        {
+          "accuracy": {
+            "correct": 6847,
+            "n": 10000
+          },
+          "seed": 1
+        },
+        {
+          "accuracy": {
+            "correct": 6752,
+            "n": 10000
+          },
+          "seed": 2
+        }
+      ],
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "status": [
+        "counted"
+      ],
+      "task": "mnist"
+    },
+    {
+      "accuracy_mean": 0.820733,
+      "accuracy_sd": 0.001401,
+      "baseline": "C",
+      "chemin": "",
+      "cross": {},
+      "encoder": "mnist.pixels@1",
+      "evaluated": 3,
+      "groups": {
+        "fake_known": null,
+        "held_out": null,
+        "real": null
+      },
+      "n": 256,
+      "per_seed": [
+        {
+          "accuracy": {
+            "correct": 8221,
+            "n": 10000
+          },
+          "seed": 0
+        },
+        {
+          "accuracy": {
+            "correct": 8193,
+            "n": 10000
+          },
+          "seed": 1
+        },
+        {
+          "accuracy": {
+            "correct": 8208,
+            "n": 10000
+          },
+          "seed": 2
+        }
+      ],
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "status": [
+        "counted"
+      ],
+      "task": "mnist"
+    },
+    {
+      "accuracy_mean": 0.8842,
+      "accuracy_sd": 0.004034,
+      "baseline": "C",
+      "chemin": "",
+      "cross": {},
+      "encoder": "mnist.pixels@1",
+      "evaluated": 3,
+      "groups": {
+        "fake_known": null,
+        "held_out": null,
+        "real": null
+      },
+      "n": 1024,
+      "per_seed": [
+        {
+          "accuracy": {
+            "correct": 8805,
+            "n": 10000
+          },
+          "seed": 0
+        },
+        {
+          "accuracy": {
+            "correct": 8836,
+            "n": 10000
+          },
+          "seed": 1
+        },
+        {
+          "accuracy": {
+            "correct": 8885,
+            "n": 10000
+          },
+          "seed": 2
+        }
+      ],
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "status": [
+        "counted"
+      ],
+      "task": "mnist"
+    },
+    {
+      "accuracy_mean": 0.9331,
+      "accuracy_sd": 0.005885,
+      "baseline": "C",
+      "chemin": "",
+      "cross": {},
+      "encoder": "mnist.pixels@1",
+      "evaluated": 3,
+      "groups": {
+        "fake_known": null,
+        "held_out": null,
+        "real": null
+      },
+      "n": 8192,
+      "per_seed": [
+        {
+          "accuracy": {
+            "correct": 9265,
+            "n": 10000
+          },
+          "seed": 0
+        },
+        {
+          "accuracy": {
+            "correct": 9378,
+            "n": 10000
+          },
+          "seed": 1
+        },
+        {
+          "accuracy": {
+            "correct": 9350,
+            "n": 10000
+          },
+          "seed": 2
+        }
+      ],
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "status": [
+        "counted"
+      ],
+      "task": "mnist"
+    },
+    {
+      "accuracy_mean": 0.962433,
+      "accuracy_sd": 0.004025,
+      "baseline": "C",
+      "chemin": "",
+      "cross": {},
+      "encoder": "mnist.pixels@1",
+      "evaluated": 3,
+      "groups": {
+        "fake_known": null,
+        "held_out": null,
+        "real": null
+      },
+      "n": 60000,
+      "per_seed": [
+        {
+          "accuracy": {
+            "correct": 9594,
+            "n": 10000
+          },
+          "seed": 0
+        },
+        {
+          "accuracy": {
+            "correct": 9609,
+            "n": 10000
+          },
+          "seed": 1
+        },
+        {
+          "accuracy": {
+            "correct": 9670,
+            "n": 10000
+          },
+          "seed": 2
+        }
+      ],
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "status": [
+        "counted"
+      ],
+      "task": "mnist"
+    },
+    {
+      "accuracy_mean": 0.7032,
+      "accuracy_sd": null,
+      "baseline": "centroid",
+      "chemin": "",
+      "cross": {},
+      "encoder": "mnist.pixels@1",
+      "evaluated": 1,
+      "groups": {
+        "fake_known": null,
+        "held_out": null,
+        "real": null
+      },
+      "n": 64,
+      "per_seed": [
+        {
+          "accuracy": {
+            "correct": 7032,
+            "n": 10000
+          },
+          "seed": 0
+        }
+      ],
+      "seeds": [
+        0
+      ],
+      "status": [
+        "counted"
+      ],
+      "task": "mnist"
+    },
+    {
+      "accuracy_mean": 0.788,
+      "accuracy_sd": null,
+      "baseline": "centroid",
+      "chemin": "",
+      "cross": {},
+      "encoder": "mnist.pixels@1",
+      "evaluated": 1,
+      "groups": {
+        "fake_known": null,
+        "held_out": null,
+        "real": null
+      },
+      "n": 256,
+      "per_seed": [
+        {
+          "accuracy": {
+            "correct": 7880,
+            "n": 10000
+          },
+          "seed": 0
+        }
+      ],
+      "seeds": [
+        0
+      ],
+      "status": [
+        "counted"
+      ],
+      "task": "mnist"
+    },
+    {
+      "accuracy_mean": 0.7982,
+      "accuracy_sd": null,
+      "baseline": "centroid",
+      "chemin": "",
+      "cross": {},
+      "encoder": "mnist.pixels@1",
+      "evaluated": 1,
+      "groups": {
+        "fake_known": null,
+        "held_out": null,
+        "real": null
+      },
+      "n": 1024,
+      "per_seed": [
+        {
+          "accuracy": {
+            "correct": 7982,
+            "n": 10000
+          },
+          "seed": 0
+        }
+      ],
+      "seeds": [
+        0
+      ],
+      "status": [
+        "counted"
+      ],
+      "task": "mnist"
+    },
+    {
+      "accuracy_mean": 0.82,
+      "accuracy_sd": null,
+      "baseline": "centroid",
+      "chemin": "",
+      "cross": {},
+      "encoder": "mnist.pixels@1",
+      "evaluated": 1,
+      "groups": {
+        "fake_known": null,
+        "held_out": null,
+        "real": null
+      },
+      "n": 8192,
+      "per_seed": [
+        {
+          "accuracy": {
+            "correct": 8200,
+            "n": 10000
+          },
+          "seed": 0
+        }
+      ],
+      "seeds": [
+        0
+      ],
+      "status": [
+        "counted"
+      ],
+      "task": "mnist"
+    },
+    {
+      "accuracy_mean": 0.8203,
+      "accuracy_sd": null,
+      "baseline": "centroid",
+      "chemin": "",
+      "cross": {},
+      "encoder": "mnist.pixels@1",
+      "evaluated": 1,
+      "groups": {
+        "fake_known": null,
+        "held_out": null,
+        "real": null
+      },
+      "n": 60000,
+      "per_seed": [
+        {
+          "accuracy": {
+            "correct": 8203,
+            "n": 10000
+          },
+          "seed": 0
+        }
+      ],
+      "seeds": [
+        0
+      ],
+      "status": [
+        "counted"
+      ],
+      "task": "mnist"
+    }
+  ],
+  "cases": [
+    {
+      "after_decisions": {
+        "accuracy_frozen_mean": 0.1644,
+        "accuracy_mean": 0.1096,
+        "accuracy_range": [
+          0.0,
+          0.2153
+        ],
+        "accuracy_sd": 0.107703,
+        "attempts": [
+          {
+            "accuracy": null,
+            "attempt": 1,
+            "state": "unfrozen"
+          },
+          {
+            "accuracy": 0.1135,
+            "attempt": 2,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.2153,
+            "attempt": 3,
+            "state": "ok"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 1.1985,
+        "equiv_median": 0.190073,
+        "equiv_sum": 0.618904,
+        "evaluated_ok": 2,
+        "flagged": 0,
+        "frozen": 2,
+        "groups": {
+          "fake_known": null,
+          "held_out": null,
+          "real": null
+        },
+        "legibility": 0.5,
+        "n": 3,
+        "params_nominal": 3190.0,
+        "passes_mean": 0.333333,
+        "size_script_bytes": 0.0,
+        "size_weights_zlib": 150.0
+      },
+      "all_sessions": {
+        "accuracy_frozen_mean": 0.1644,
+        "accuracy_mean": 0.1096,
+        "accuracy_range": [
+          0.0,
+          0.2153
+        ],
+        "accuracy_sd": 0.107703,
+        "attempts": [
+          {
+            "accuracy": null,
+            "attempt": 1,
+            "state": "unfrozen"
+          },
+          {
+            "accuracy": 0.1135,
+            "attempt": 2,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.2153,
+            "attempt": 3,
+            "state": "ok"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 1.1985,
+        "equiv_median": 0.190073,
+        "equiv_sum": 0.618904,
+        "evaluated_ok": 2,
+        "flagged": 0,
+        "frozen": 2,
+        "groups": {
+          "fake_known": null,
+          "held_out": null,
+          "real": null
+        },
+        "legibility": 0.5,
+        "n": 3,
+        "params_nominal": 3190.0,
+        "passes_mean": 0.333333,
+        "size_script_bytes": 0.0,
+        "size_weights_zlib": 150.0
+      },
+      "config": "cf55aadc",
+      "method": "A-literal",
+      "model": "claude-sonnet-5-5",
+      "prediction": {
+        "agent_mean_pct": 23.333333,
+        "agent_n": 3,
+        "agent_paired_n": 2,
+        "case_ids": [
+          "M-Alit-1e4"
+        ],
+        "gap_agent_pct": -13.56,
+        "gap_protocol_pct": -19.04,
+        "measured_pct": 10.96,
+        "protocol_pct": 30.0
+      },
+      "replayed": {
+        "billed_sum": 0,
+        "n": 0
+      },
+      "size_target": 10000,
+      "task": "mnist"
+    },
+    {
+      "after_decisions": {
+        "accuracy_frozen_mean": 0.4109,
+        "accuracy_mean": 0.4109,
+        "accuracy_range": [
+          0.4035,
+          0.4205
+        ],
+        "accuracy_sd": 0.008711,
+        "attempts": [
+          {
+            "accuracy": 0.4035,
+            "attempt": 1,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.4205,
+            "attempt": 2,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.4087,
+            "attempt": 3,
+            "state": "ok"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 0.525917,
+        "equiv_median": 0.057456,
+        "equiv_sum": 0.206361,
+        "evaluated_ok": 3,
+        "flagged": 0,
+        "frozen": 3,
+        "groups": {
+          "fake_known": null,
+          "held_out": null,
+          "real": null
+        },
+        "legibility": 0.855556,
+        "n": 3,
+        "params_nominal": 9550.0,
+        "passes_mean": 0.0,
+        "size_script_bytes": 1481.0,
+        "size_weights_zlib": 31067.0
+      },
+      "all_sessions": {
+        "accuracy_frozen_mean": 0.4109,
+        "accuracy_mean": 0.4109,
+        "accuracy_range": [
+          0.4035,
+          0.4205
+        ],
+        "accuracy_sd": 0.008711,
+        "attempts": [
+          {
+            "accuracy": 0.4035,
+            "attempt": 1,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.4205,
+            "attempt": 2,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.4087,
+            "attempt": 3,
+            "state": "ok"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 0.525917,
+        "equiv_median": 0.057456,
+        "equiv_sum": 0.206361,
+        "evaluated_ok": 3,
+        "flagged": 0,
+        "frozen": 3,
+        "groups": {
+          "fake_known": null,
+          "held_out": null,
+          "real": null
+        },
+        "legibility": 0.855556,
+        "n": 3,
+        "params_nominal": 9550.0,
+        "passes_mean": 0.0,
+        "size_script_bytes": 1481.0,
+        "size_weights_zlib": 31067.0
+      },
+      "config": "8794bb01",
+      "method": "A-program",
+      "model": "claude-sonnet-5-5",
+      "prediction": {
+        "agent_mean_pct": 30.0,
+        "agent_n": 3,
+        "agent_paired_n": 3,
+        "case_ids": [
+          "M-Aprog-1e4-noex-p0"
+        ],
+        "gap_agent_pct": 11.09,
+        "gap_protocol_pct": -3.91,
+        "measured_pct": 41.09,
+        "protocol_pct": 45.0
+      },
+      "replayed": {
+        "billed_sum": 0,
+        "n": 0
+      },
+      "size_target": 10000,
+      "task": "mnist"
+    },
+    {
+      "after_decisions": {
+        "accuracy_frozen_mean": 0.365833,
+        "accuracy_mean": 0.365833,
+        "accuracy_range": [
+          0.2666,
+          0.4637
+        ],
+        "accuracy_sd": 0.098557,
+        "attempts": [
+          {
+            "accuracy": 0.3672,
+            "attempt": 1,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.2666,
+            "attempt": 2,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.4637,
+            "attempt": 3,
+            "state": "ok"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 0.77365,
+        "equiv_median": 0.155441,
+        "equiv_sum": 0.725513,
+        "evaluated_ok": 3,
+        "flagged": 0,
+        "frozen": 3,
+        "groups": {
+          "fake_known": null,
+          "held_out": null,
+          "real": null
+        },
+        "legibility": 0.666667,
+        "n": 3,
+        "params_nominal": 15910.0,
+        "passes_mean": 3.666667,
+        "size_script_bytes": 1685.0,
+        "size_weights_zlib": 27267.0
+      },
+      "all_sessions": {
+        "accuracy_frozen_mean": 0.365833,
+        "accuracy_mean": 0.365833,
+        "accuracy_range": [
+          0.2666,
+          0.4637
+        ],
+        "accuracy_sd": 0.098557,
+        "attempts": [
+          {
+            "accuracy": 0.3672,
+            "attempt": 1,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.2666,
+            "attempt": 2,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.4637,
+            "attempt": 3,
+            "state": "ok"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 0.77365,
+        "equiv_median": 0.155441,
+        "equiv_sum": 0.725513,
+        "evaluated_ok": 3,
+        "flagged": 0,
+        "frozen": 3,
+        "groups": {
+          "fake_known": null,
+          "held_out": null,
+          "real": null
+        },
+        "legibility": 0.666667,
+        "n": 3,
+        "params_nominal": 15910.0,
+        "passes_mean": 3.666667,
+        "size_script_bytes": 1685.0,
+        "size_weights_zlib": 27267.0
+      },
+      "config": "8ab16b99",
+      "method": "A-program",
+      "model": "claude-sonnet-5-5",
+      "prediction": {
+        "agent_mean_pct": 44.0,
+        "agent_n": 3,
+        "agent_paired_n": 3,
+        "case_ids": [
+          "M-Aprog-1e4"
+        ],
+        "gap_agent_pct": -7.416667,
+        "gap_protocol_pct": -18.4167,
+        "measured_pct": 36.5833,
+        "protocol_pct": 55.0
+      },
+      "replayed": {
+        "billed_sum": 0,
+        "n": 0
+      },
+      "size_target": 10000,
+      "task": "mnist"
+    },
+    {
+      "after_decisions": {
+        "accuracy_frozen_mean": 0.547033,
+        "accuracy_mean": 0.547033,
+        "accuracy_range": [
+          0.5113,
+          0.5764
+        ],
+        "accuracy_sd": 0.033014,
+        "attempts": [
+          {
+            "accuracy": 0.5534,
+            "attempt": 1,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.5764,
+            "attempt": 2,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.5113,
+            "attempt": 3,
+            "state": "ok"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 0.316933,
+        "equiv_median": 0.031728,
+        "equiv_sum": 0.109596,
+        "evaluated_ok": 3,
+        "flagged": 0,
+        "frozen": 3,
+        "groups": {
+          "fake_known": null,
+          "held_out": null,
+          "real": null
+        },
+        "legibility": null,
+        "n": 3,
+        "params_nominal": 0.0,
+        "passes_mean": 0.0,
+        "size_script_bytes": 2158.0,
+        "size_weights_zlib": 0.0
+      },
+      "all_sessions": {
+        "accuracy_frozen_mean": 0.547033,
+        "accuracy_mean": 0.547033,
+        "accuracy_range": [
+          0.5113,
+          0.5764
+        ],
+        "accuracy_sd": 0.033014,
+        "attempts": [
+          {
+            "accuracy": 0.5534,
+            "attempt": 1,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.5764,
+            "attempt": 2,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.5113,
+            "attempt": 3,
+            "state": "ok"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 0.316933,
+        "equiv_median": 0.031728,
+        "equiv_sum": 0.109596,
+        "evaluated_ok": 3,
+        "flagged": 0,
+        "frozen": 3,
+        "groups": {
+          "fake_known": null,
+          "held_out": null,
+          "real": null
+        },
+        "legibility": null,
+        "n": 3,
+        "params_nominal": 0.0,
+        "passes_mean": 0.0,
+        "size_script_bytes": 2158.0,
+        "size_weights_zlib": 0.0
+      },
+      "config": "cad94903",
+      "method": "B",
+      "model": "claude-sonnet-5-5",
+      "prediction": {
+        "agent_mean_pct": 48.333333,
+        "agent_n": 3,
+        "agent_paired_n": 3,
+        "case_ids": [
+          "M-B"
+        ],
+        "gap_agent_pct": 6.37,
+        "gap_protocol_pct": -5.2967,
+        "measured_pct": 54.7033,
+        "protocol_pct": 60.0
+      },
+      "replayed": {
+        "billed_sum": 0,
+        "n": 0
+      },
+      "size_target": null,
+      "task": "mnist"
+    }
+  ],
+  "configs": {
+    "8794bb01": {
+      "driver": "claude_code",
+      "effort": "medium",
+      "max_tokens": null,
+      "pass_budget": 0,
+      "protocol_sha256": "0d753121ff3bb3a5b8eccfd603c1775cf6dba8169ded62ed62af06e0104b34f0",
+      "provider": "subscription",
+      "sampling": {},
+      "system_prompt_sha256": "2c0cfcdf25255dd6d8aacf08113a88921a8750f8d5c3a46e388df25cf6b6b1db"
+    },
+    "8ab16b99": {
+      "driver": "claude_code",
+      "effort": "medium",
+      "max_tokens": null,
+      "pass_budget": 20,
+      "protocol_sha256": "0d753121ff3bb3a5b8eccfd603c1775cf6dba8169ded62ed62af06e0104b34f0",
+      "provider": "subscription",
+      "sampling": {},
+      "system_prompt_sha256": "771a85331a99546b126cc391f51ab698d1d2fa99f734d1a5734e41f04d08220f"
+    },
+    "cad94903": {
+      "driver": "claude_code",
+      "effort": "medium",
+      "max_tokens": null,
+      "pass_budget": 20,
+      "protocol_sha256": "0d753121ff3bb3a5b8eccfd603c1775cf6dba8169ded62ed62af06e0104b34f0",
+      "provider": "subscription",
+      "sampling": {},
+      "system_prompt_sha256": "ad3638bc018570a80f6ee17f42a43715cb2af89365bebdac1cc751727b1f932a"
+    },
+    "cf55aadc": {
+      "driver": "claude_code",
+      "effort": "medium",
+      "max_tokens": null,
+      "pass_budget": 20,
+      "protocol_sha256": "0d753121ff3bb3a5b8eccfd603c1775cf6dba8169ded62ed62af06e0104b34f0",
+      "provider": "subscription",
+      "sampling": {},
+      "system_prompt_sha256": "fc0256ac3976afd40a7743c8cd7fd250437845e325ff2fe6b04c91cccfd38d27"
+    }
+  },
+  "costs": {
+    "billed_share_of_cap": 0.0,
+    "billed_usd": 0.0,
+    "by_model": [
+      {
+        "billed_usd": 0.0,
+        "cost_equiv_usd": 1.660374,
+        "driver": "claude_code",
+        "model": "claude-sonnet-5-5"
+      }
+    ],
+    "cost_equiv_usd": 1.660374,
+    "gap_billed_usd": 0.0,
+    "gap_cost_equiv_usd": 0.0,
+    "ledger_billed_usd": 0.0,
+    "ledger_cost_equiv_usd": 1.660374,
+    "lot_cap_usd": 10.0,
+    "only_in_journals": [],
+    "only_in_ledger": []
+  },
+  "cross": [],
+  "decisions": [],
+  "flags": [],
+  "inputs": {
+    "eval_json": 31,
+    "fingerprint": "bce5283ef9128b3637823f94eb21ac3007f76279792acbb98972d6c24c4e25d5",
+    "journals": 12,
+    "run_json": 20
+  },
+  "lot": 2,
+  "not_evaluated": [],
+  "predictions": {
+    "lot_file_sha256": "e417fcf9a2c9fafbfd3e177f61f7fb6bdc23349c22eb80e990daa80df75b6b48",
+    "mae": {
+      "agent": {
+        "mae_pct": 9.609167,
+        "n": 4
+      },
+      "protocol": {
+        "mae_pct": 11.66585,
+        "n": 4
+      }
+    },
+    "rows": [
+      {
+        "agent_mean_pct": 23.333333,
+        "agent_n": 3,
+        "agent_paired_n": 2,
+        "case": "mnist/A-literal/10000/claude-sonnet-5-5/cf55aadc",
+        "case_ids": [
+          "M-Alit-1e4"
+        ],
+        "gap_agent_pct": -13.56,
+        "gap_protocol_pct": -19.04,
+        "measured_pct": 10.96,
+        "protocol_pct": 30.0
+      },
+      {
+        "agent_mean_pct": 30.0,
+        "agent_n": 3,
+        "agent_paired_n": 3,
+        "case": "mnist/A-program/10000/claude-sonnet-5-5/8794bb01",
+        "case_ids": [
+          "M-Aprog-1e4-noex-p0"
+        ],
+        "gap_agent_pct": 11.09,
+        "gap_protocol_pct": -3.91,
+        "measured_pct": 41.09,
+        "protocol_pct": 45.0
+      },
+      {
+        "agent_mean_pct": 44.0,
+        "agent_n": 3,
+        "agent_paired_n": 3,
+        "case": "mnist/A-program/10000/claude-sonnet-5-5/8ab16b99",
+        "case_ids": [
+          "M-Aprog-1e4"
+        ],
+        "gap_agent_pct": -7.416667,
+        "gap_protocol_pct": -18.4167,
+        "measured_pct": 36.5833,
+        "protocol_pct": 55.0
+      },
+      {
+        "agent_mean_pct": 48.333333,
+        "agent_n": 3,
+        "agent_paired_n": 3,
+        "case": "mnist/B/None/claude-sonnet-5-5/cad94903",
+        "case_ids": [
+          "M-B"
+        ],
+        "gap_agent_pct": 6.37,
+        "gap_protocol_pct": -5.2967,
+        "measured_pct": 54.7033,
+        "protocol_pct": 60.0
+      }
+    ],
+    "thresholds": {
+      "architecture": "784 -> 32 -> 32 -> 10 visée (taille 1e4, fenêtre [3 162 ; 31 623])",
+      "effet_min_points": 5.0,
+      "hypothesis": "l'écriture cale sur le perceptif : moyenne(A-programme, session) < centroïde à N = 64 - 5 points",
+      "reference_goworek_centroid": 82.0,
+      "reference_goworek_trained": 96.7,
+      "reference_goworek_written": 49.6
+    },
+    "title": "MNIST : réseau écrit contre image moyenne et entraînement (conditions de Goworek)"
+  },
+  "removed": [],
+  "same_network": [],
+  "sessions": [
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "mnist/A-literal/10000/claude-sonnet-5-5/cf55aadc",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 37644,
+        "cache_write_tokens": 9426,
+        "cost_equiv_usd": 0.090781,
+        "duration_s": 37.743,
+        "input_tokens": 16,
+        "output_tokens": 4928
+      },
+      "detail": "l'agent a rendu la main sans geler",
+      "end": "pass_budget",
+      "passes": 0,
+      "refusals": [
+        "invalid_manifest",
+        "no_production",
+        "weights_incomplete"
+      ],
+      "seed": 0,
+      "session": "mnist-A-literal-1e4-sonnet-5.5-t1-20261220T193113Z",
+      "state": "unfrozen",
+      "status": "counted",
+      "tree_sha256": null,
+      "turns": 15
+    },
+    {
+      "accuracy": 0.1135,
+      "accuracy_counts": {
+        "correct": 1135,
+        "n": 10000
+      },
+      "attempt": 2,
+      "case": "mnist/A-literal/10000/claude-sonnet-5-5/cf55aadc",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 71760,
+        "cache_write_tokens": 13858,
+        "cost_equiv_usd": 0.190073,
+        "duration_s": 71.91,
+        "input_tokens": 18,
+        "output_tokens": 12743
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 0,
+      "refusals": [
+        "invalid_manifest",
+        "weights_incomplete"
+      ],
+      "seed": 1,
+      "session": "mnist-A-literal-1e4-sonnet-5.5-t2-20261220T193154Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "87df5e92da430135cddbc73fb54f2bb8b15c4ba58efe77afa2b2fcd02e2d7c98",
+      "turns": 25
+    },
+    {
+      "accuracy": 0.2153,
+      "accuracy_counts": {
+        "correct": 2153,
+        "n": 10000
+      },
+      "attempt": 3,
+      "case": "mnist/A-literal/10000/claude-sonnet-5-5/cf55aadc",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 178274,
+        "cache_write_tokens": 32390,
+        "cost_equiv_usd": 0.33805,
+        "duration_s": 111.87,
+        "input_tokens": 26,
+        "output_tokens": 19061
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 1,
+      "refusals": [
+        "invalid_manifest"
+      ],
+      "seed": 2,
+      "session": "mnist-A-literal-1e4-sonnet-5.5-t3-20261220T193312Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "e98397f9d3b2a7d627f5cb25aa4d2cdca395ccf167c2d8ed7a95bad08979310a",
+      "turns": 29
+    },
+    {
+      "accuracy": 0.3672,
+      "accuracy_counts": {
+        "correct": 3672,
+        "n": 10000
+      },
+      "attempt": 1,
+      "case": "mnist/A-program/10000/claude-sonnet-5-5/8ab16b99",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 64926,
+        "cache_write_tokens": 22293,
+        "cost_equiv_usd": 0.155441,
+        "duration_s": 46.419,
+        "input_tokens": 18,
+        "output_tokens": 5974
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 3,
+      "refusals": [
+        "forbidden_attribute",
+        "invalid_manifest"
+      ],
+      "seed": 0,
+      "session": "mnist-A-program-1e4-sonnet-5.5-t1-20261220T192502Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "a1d6a1ba3612065c26c4ba645025d0d2b73bbcbc87489e28a5c5a5c5753ccef1",
+      "turns": 17
+    },
+    {
+      "accuracy": 0.4035,
+      "accuracy_counts": {
+        "correct": 4035,
+        "n": 10000
+      },
+      "attempt": 1,
+      "case": "mnist/A-program/10000/claude-sonnet-5-5/8794bb01",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 34747,
+        "cache_write_tokens": 7598,
+        "cost_equiv_usd": 0.091735,
+        "duration_s": 42.227,
+        "input_tokens": 14,
+        "output_tokens": 5784
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 0,
+      "refusals": [
+        "invalid_manifest"
+      ],
+      "seed": 0,
+      "session": "mnist-A-program-1e4-sonnet-5.5-t1-20261220T192920Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "354b6f5434d992b0ebf155193f19ab68bf4e3d3366a71f90304442244b455028",
+      "turns": 12
+    },
+    {
+      "accuracy": 0.2666,
+      "accuracy_counts": {
+        "correct": 2666,
+        "n": 10000
+      },
+      "attempt": 2,
+      "case": "mnist/A-program/10000/claude-sonnet-5-5/8ab16b99",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 59037,
+        "cache_write_tokens": 17723,
+        "cost_equiv_usd": 0.132869,
+        "duration_s": 42.821,
+        "input_tokens": 16,
+        "output_tokens": 5604
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 2,
+      "refusals": [
+        "invalid_manifest"
+      ],
+      "seed": 1,
+      "session": "mnist-A-program-1e4-sonnet-5.5-t2-20261220T192552Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "02ab2d18fad43e6f49d4031dba1e1ab2efe97d0a85a451c766d1c97dd7ec5c54",
+      "turns": 14
+    },
+    {
+      "accuracy": 0.4205,
+      "accuracy_counts": {
+        "correct": 4205,
+        "n": 10000
+      },
+      "attempt": 2,
+      "case": "mnist/A-program/10000/claude-sonnet-5-5/8794bb01",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 33651,
+        "cache_write_tokens": 3943,
+        "cost_equiv_usd": 0.05717,
+        "duration_s": 31.555,
+        "input_tokens": 16,
+        "output_tokens": 3800
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 0,
+      "refusals": [
+        "invalid_manifest",
+        "no_production"
+      ],
+      "seed": 1,
+      "session": "mnist-A-program-1e4-sonnet-5.5-t2-20261220T193005Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "bc3c646cc05aa4395cd34168cc379ea4af856f55196228a7393f8f6b4c7148c1",
+      "turns": 14
+    },
+    {
+      "accuracy": 0.4637,
+      "accuracy_counts": {
+        "correct": 4637,
+        "n": 10000
+      },
+      "attempt": 3,
+      "case": "mnist/A-program/10000/claude-sonnet-5-5/8ab16b99",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 323480,
+        "cache_write_tokens": 70029,
+        "cost_equiv_usd": 0.437203,
+        "duration_s": 89.539,
+        "input_tokens": 30,
+        "output_tokens": 12468
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 6,
+      "refusals": [
+        "forbidden_attribute",
+        "invalid_manifest"
+      ],
+      "seed": 2,
+      "session": "mnist-A-program-1e4-sonnet-5.5-t3-20261220T192638Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "3dbef8ef3cc388a3ef7b788893c76679e108e429a317ebcf4bba4e8bede88408",
+      "turns": 32
+    },
+    {
+      "accuracy": 0.4087,
+      "accuracy_counts": {
+        "correct": 4087,
+        "n": 10000
+      },
+      "attempt": 3,
+      "case": "mnist/A-program/10000/claude-sonnet-5-5/8794bb01",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 31188,
+        "cache_write_tokens": 3967,
+        "cost_equiv_usd": 0.057456,
+        "duration_s": 31.382,
+        "input_tokens": 14,
+        "output_tokens": 3844
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 0,
+      "refusals": [
+        "invalid_manifest"
+      ],
+      "seed": 2,
+      "session": "mnist-A-program-1e4-sonnet-5.5-t3-20261220T193039Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "91b80cc7b1fa074e3b570be35cef304121ea6694bf9e6bcb8faa2b1569034f2a",
+      "turns": 11
+    },
+    {
+      "accuracy": 0.5534,
+      "accuracy_counts": {
+        "correct": 5534,
+        "n": 10000
+      },
+      "attempt": 1,
+      "case": "mnist/B/None/claude-sonnet-5-5/cad94903",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 3783,
+        "cache_write_tokens": 5785,
+        "cost_equiv_usd": 0.047306,
+        "duration_s": 21.369,
+        "input_tokens": 4,
+        "output_tokens": 2378
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "mnist-B-sonnet-5.5-t1-20261220T192811Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "2f9515ab9be2b5dcdab1c01860c60673094f47b30a64fa9d353600caddc31788",
+      "turns": 5
+    },
+    {
+      "accuracy": 0.5764,
+      "accuracy_counts": {
+        "correct": 5764,
+        "n": 10000
+      },
+      "attempt": 2,
+      "case": "mnist/B/None/claude-sonnet-5-5/cad94903",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 7187,
+        "cache_write_tokens": 2223,
+        "cost_equiv_usd": 0.031728,
+        "duration_s": 19.016,
+        "input_tokens": 4,
+        "output_tokens": 2211
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "mnist-B-sonnet-5.5-t2-20261220T192836Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "1ed9fa6b7fef5974c3651cde4d803edb092aaaa1b509643e1f4475ac000be296",
+      "turns": 5
+    },
+    {
+      "accuracy": 0.5113,
+      "accuracy_counts": {
+        "correct": 5113,
+        "n": 10000
+      },
+      "attempt": 3,
+      "case": "mnist/B/None/claude-sonnet-5-5/cad94903",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 7187,
+        "cache_write_tokens": 2124,
+        "cost_equiv_usd": 0.030562,
+        "duration_s": 18.447,
+        "input_tokens": 4,
+        "output_tokens": 2134
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "mnist-B-sonnet-5.5-t3-20261220T192858Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "7d348eaa3920f2373ab36a9fb1f5478987661061932beaf2fd44020097313dde",
+      "turns": 5
+    }
+  ],
+  "targets": [],
+  "warnings": []
+}

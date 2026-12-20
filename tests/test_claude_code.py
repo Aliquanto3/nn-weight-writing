@@ -48,7 +48,7 @@ def types_of(records: list[dict]) -> list[str]:
     return [r["type"] for r in records]
 
 
-def test_first_request_holds_only_system_prompt_and_task(session_env, monkeypatch):
+def test_first_request_holds_only_system_prompt_task_and_sync_off(session_env, monkeypatch):
     """Test de contamination (AD-14) : ce que reçoit `claude`, et rien d'autre."""
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-0123456789abcdef")
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-test-0123456789abcdef")
@@ -75,8 +75,11 @@ def test_first_request_holds_only_system_prompt_and_task(session_env, monkeypatc
     assert argv[argv.index("--max-turns") + 1] == "200"
     assert argv[argv.index("--output-format") + 1] == "stream-json"
     assert "--no-session-persistence" in argv and "--verbose" in argv
-    for flag in ("--append-system-prompt", "--settings", "--add-dir", "--agents", "--plugin-dir"):
+    for flag in ("--append-system-prompt", "--add-dir", "--agents", "--plugin-dir"):
         assert flag not in argv
+    # Seul réglage passé : la synchronisation claude.ai coupée (fichier du harnais, 2026-12-20).
+    assert argv.count("--settings") == 1
+    assert seen["settings"] == {"syncClaudeAiPlugins": False, "syncClaudeAiSkills": False}
     assert argv[argv.index("--allowedTools") + 1] == (
         "mcp__nnww__submit_rules,mcp__nnww__run_on_examples,mcp__nnww__freeze"
     )
@@ -139,6 +142,15 @@ def test_contaminated_init_ends_in_error(session_env, monkeypatch):
     assert outcome.reason == "error"
     assert outcome.detail.startswith("contamination : outils hors catalogue : ['Bash']")
     assert "skills chargées : ['review']" in outcome.detail
+    records = read_journal(outcome.run_dir)
+    assert "freeze" not in [r.get("tool") for r in records]
+
+
+def test_missing_init_ends_in_error(session_env, monkeypatch):
+    scenario(monkeypatch, session_env.tmp, {"no_init": True, "turns": FREEZE_TURNS})
+    outcome = session_env.run(claude_model(), method="B")
+    assert outcome.reason == "error"
+    assert outcome.detail == "contamination : événement init absent avant le premier message"
     records = read_journal(outcome.run_dir)
     assert "freeze" not in [r.get("tool") for r in records]
 
@@ -357,6 +369,52 @@ def test_config_dir_synced_account_copies_admitted(tmp_path):
     assert config_dir_problems(tmp_path) == ["skills présent : ['perso']"]
 
 
+def test_config_dir_skills_trash_checked(tmp_path):
+    trash = tmp_path / "skills" / ".trash"
+    (trash / "1797787789786-29988-0fa15f657cda30212f7fbab0925225ce-gshHGm" / "s").mkdir(
+        parents=True
+    )
+    assert config_dir_problems(tmp_path) == []
+    (trash / "perso").mkdir()
+    assert config_dir_problems(tmp_path) == ["skills présent : ['.trash/perso']"]
+    (trash / "perso").rmdir()
+    (trash / "note.md").write_text("x", "utf-8")
+    assert config_dir_problems(tmp_path) == ["skills présent : ['.trash/note.md']"]
+
+
+def test_config_dir_skills_trash_as_file_refused(tmp_path):
+    (tmp_path / "skills").mkdir()
+    (tmp_path / "skills" / ".trash").write_text("x", "utf-8")
+    assert config_dir_problems(tmp_path) == ["skills présent : ['.trash']"]
+
+
+def test_config_dir_skills_trash_symlink_refused(tmp_path):
+    outside = tmp_path / "ailleurs"
+    outside.mkdir()
+    (tmp_path / "conf" / "skills").mkdir(parents=True)
+    try:
+        (tmp_path / "conf" / "skills" / ".trash").symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("liens symboliques indisponibles sur ce poste")
+    assert config_dir_problems(tmp_path / "conf") == ["skills présent : ['.trash']"]
+
+
+def test_config_dir_plugin_sweep_and_trash_admitted(tmp_path):
+    plugins = tmp_path / "plugins"
+    (plugins / ".trash" / "x").mkdir(parents=True)
+    (plugins / ".last_inuse_sweep").write_text("1797787789786", "utf-8")
+    assert config_dir_problems(tmp_path) == []
+    (plugins / ".last_inuse_sweep").unlink()
+    (plugins / ".last_inuse_sweep").mkdir()
+    assert config_dir_problems(tmp_path) == ["plugins présent : ['.last_inuse_sweep']"]
+
+
+def test_config_dir_plugin_trash_as_file_refused(tmp_path):
+    (tmp_path / "plugins").mkdir()
+    (tmp_path / "plugins" / ".trash").write_text("x", "utf-8")
+    assert config_dir_problems(tmp_path) == ["plugins présent : ['.trash']"]
+
+
 def test_config_dir_installed_plugin_refused(tmp_path):
     plugins = tmp_path / "plugins"
     plugins.mkdir()
@@ -427,7 +485,15 @@ def test_init_problems():
         "commandes chargées : ['/review']",
         "plugins tiers : ['superpowers']",
     ]
-    builtin = ["claude", "Explore", "general-purpose", "Plan", "statusline-setup"]
+    builtin = [
+        "claude",
+        "claude-code-guide",
+        "Explore",
+        "general-purpose",
+        "Plan",
+        "statusline-setup",
+        "web-fetch",
+    ]
     assert init_problems({**good, "agents": builtin}, names) == []
     assert init_problems({**good, "agents": [*builtin, "relecteur"]}, names) == [
         "agents hors intégrés : ['relecteur']"
@@ -597,3 +663,39 @@ def test_error_after_freeze_keeps_frozen_and_is_raised(session_env, monkeypatch)
     assert end["type"] == "end" and end["reason"] == "frozen"
     assert end["detail"].startswith("ValueError")
     assert ledger.read(session_env.ledger)[-1].status == "closed"
+
+
+def test_first_request_of_lot_file_session(session_env, monkeypatch):
+    """Lot à fichier (4-1) : prompt avec prédiction et budget 0, freeze avec prédiction."""
+    from conftest import LOT_MODELS, write_lot_file
+
+    from nn_weight_writing.config import load_lot
+
+    write_lot_file(session_env.tmp / "lots")
+    lot = load_lot(9, session_env.tmp / "lots", LOT_MODELS)
+    turns = [
+        {"id": "m1", "usage": {"input_tokens": 10}, "calls": [["submit_rules", {"code": RULES}]]},
+        {
+            "id": "m2",
+            "usage": {"input_tokens": 10},
+            "calls": [["run_on_examples", {}], ["freeze", {"predicted_accuracy": 90}]],
+        },
+    ]
+    capture = scenario(monkeypatch, session_env.tmp, {"turns": turns})
+    outcome = session_env.run(claude_model(), method="B", lot=9, lot_config=lot, case_id="toy-B-p0")
+    seen = json.loads(capture.read_text("utf-8"))
+    assert seen["system_prompt"] == prompt.system_prompt("B", 0, prediction=True)
+    assert seen["system_prompt"] == (outcome.run_dir / "system_prompt.md").read_text("utf-8")
+    assert seen["stdin"] == prompt.task_message(read_bundle(outcome.run_dir / "bundle"))
+    freeze = next(t for t in seen["tools"] if t["name"] == "freeze")
+    assert freeze["input_schema"]["required"] == ["predicted_accuracy"]
+    # Catalogue servi par MCP = catalogue du pilote API pour ce lot (CAP-3, AD-15).
+    assert seen["tools"] == [
+        {"name": t.name, "description": t.description, "input_schema": t.input_schema}
+        for t in catalogue("B", prediction=True)
+    ]
+    assert outcome.reason == "frozen"
+    records = read_journal(outcome.run_dir)
+    types = [r["type"] for r in records]
+    assert "pass" not in types and types.index("prediction") == types.index("freeze") - 1
+    assert records[types.index("prediction")]["predicted_accuracy"] == 90.0

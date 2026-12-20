@@ -9,15 +9,25 @@ from nn_weight_writing.providers.types import ToolSchema
 
 
 class Method(StrEnum):
-    """Méthodes de l'agent : A-programme, A-littéral, B (règles)."""
+    """Méthodes de l'agent : A-programme, A-littéral, B (règles), décompilation (story 4-4)."""
 
     A_PROGRAM = "A-program"
     A_LITERAL = "A-literal"
     B = "B"
+    DECOMPILE = "decompile"
 
 
 A_METHODS = frozenset({Method.A_PROGRAM, Method.A_LITERAL})
-ALL_METHODS = frozenset(Method)
+# Méthodes qui soumettent un programme `predict(raw) -> label` (profil B du bac à sable).
+PREDICT_METHODS = frozenset({Method.B, Method.DECOMPILE})
+# Outils de B et de decompile : `decompile` n'a pas de colonne propre, il a le catalogue de B.
+ALL_METHODS = frozenset({Method.A_PROGRAM, Method.A_LITERAL, Method.B})
+
+
+def tool_family(method: Method | str) -> Method:
+    """Méthode dont `decompile` partage le catalogue : B (programme `predict(raw) -> label`)."""
+    method = Method(method)
+    return Method.B if method is Method.DECOMPILE else method
 
 
 @dataclass(frozen=True)
@@ -102,17 +112,89 @@ TOOLS: tuple[ToolSpec, ...] = (
 
 TOOLS_BY_NAME: dict[str, ToolSpec] = {tool.name: tool for tool in TOOLS}
 
+# Tâche d'images (story 4-2) : les exemples se voient par cet outil, en tête du catalogue. Il
+# renvoie des planches d'images au modèle ; le journal n'en garde que les identifiants.
+SHOW_EXAMPLES = ToolSpec(
+    "show_examples",
+    "Montre les exemples non annotés du paquet en images : planches de 10 exemples côte à côte, "
+    "de gauche à droite, dans l'ordre des identifiants renvoyés. N'est pas une passe.",
+    _object({}),
+    ALL_METHODS,
+    False,
+)
 
-def tools_for(method: Method | str) -> tuple[ToolSpec, ...]:
-    """Le catalogue est le même pour tous ; chaque outil déclare ses méthodes autorisées."""
-    method = Method(method)
-    return tuple(tool for tool in TOOLS if method in tool.methods)
+# Lot à fichier (story 4-1) : freeze exige l'exactitude attendue par l'agent sur le réservé.
+PREDICTION_FIELD = "predicted_accuracy"
+PREDICTION_MIN, PREDICTION_MAX = 0.0, 100.0
+_PREDICTION_DESCRIPTION = (
+    " Dans ce lot, predicted_accuracy est obligatoire : l'exactitude (en %, de 0 à 100) que tu "
+    "attends sur le jeu d'évaluation réservé, que tu ne vois pas ; elle est journalisée avant "
+    "le gel."
+)
+# Décompilation à l'aveugle (story 4-7) : même champ, mais un accord avec le réseau.
+_PREDICTION_DESCRIPTION_BLIND = (
+    " Dans ce lot, predicted_accuracy est obligatoire : l'accord prévu (en %, de 0 à 100) entre "
+    "ton programme et le réseau sur des exemples inédits, que tu ne vois pas ; il est journalisé "
+    "avant le gel."
+)
 
 
-def catalogue(method: Method | str) -> tuple[ToolSchema, ...]:
+def _with_prediction(tool: ToolSpec, blind: bool = False) -> ToolSpec:
+    """freeze d'un lot à fichier : `predicted_accuracy` ajouté au schéma et à la description."""
+    if tool.name != "freeze":
+        return tool
+    schema = {
+        **tool.input_schema,
+        "properties": {
+            **tool.input_schema["properties"],
+            PREDICTION_FIELD: {
+                "type": "number",
+                "minimum": PREDICTION_MIN,
+                "maximum": PREDICTION_MAX,
+            },
+        },
+        "required": [*tool.input_schema["required"], PREDICTION_FIELD],
+    }
+    return ToolSpec(
+        tool.name,
+        tool.description + (_PREDICTION_DESCRIPTION_BLIND if blind else _PREDICTION_DESCRIPTION),
+        schema,
+        tool.methods,
+        tool.mutates_production,
+    )
+
+
+def tools_for(
+    method: Method | str,
+    prediction: bool = False,
+    blind: bool = False,
+    images: bool = False,
+) -> tuple[ToolSpec, ...]:
+    """Le catalogue est le même pour tous ; chaque outil déclare ses méthodes autorisées.
+
+    `prediction` : séance d'un lot à fichier (freeze exige `predicted_accuracy`) ; `blind`
+    (story 4-7) : cette prédiction est un accord prévu avec le réseau, pas une exactitude ;
+    `images` : tâche d'images (4-2), `show_examples` en tête du catalogue.
+    """
+    family = tool_family(method)
+    tools = tuple(tool for tool in TOOLS if family in tool.methods)
+    if images:
+        tools = (SHOW_EXAMPLES, *tools)
+    if not prediction:
+        return tools
+    return tuple(_with_prediction(tool, blind) for tool in tools)
+
+
+def catalogue(
+    method: Method | str,
+    prediction: bool = False,
+    blind: bool = False,
+    images: bool = False,
+) -> tuple[ToolSchema, ...]:
     """Outils exposés au modèle, identiques pour le pilote API et le serveur MCP (AD-15)."""
     return tuple(
-        ToolSchema(tool.name, tool.description, tool.input_schema) for tool in tools_for(method)
+        ToolSchema(tool.name, tool.description, tool.input_schema)
+        for tool in tools_for(method, prediction, blind, images)
     )
 
 
@@ -121,6 +203,7 @@ _TYPES = {
     "array": list,
     "string": str,
     "integer": int,
+    "number": int | float,
 }
 
 
@@ -144,6 +227,8 @@ def argument_errors(schema: dict, arguments: object) -> list[str]:
             continue
         if "minimum" in rule and value < rule["minimum"]:
             errors.append(f"{key} : minimum {rule['minimum']}")
+        if "maximum" in rule and value > rule["maximum"]:
+            errors.append(f"{key} : maximum {rule['maximum']}")
         if "minLength" in rule and len(value) < rule["minLength"]:
             errors.append(f"{key} : trop court")
         if "maxLength" in rule and len(value) > rule["maxLength"]:
@@ -159,9 +244,9 @@ SIZE_TARGETS = (10_000, 100_000)
 def check_size_target(method: Method | str, size_target: int | None) -> None:
     """Taille cible : obligatoire (10⁴ ou 10⁵) pour A, interdite pour B ; `ValueError` sinon."""
     method = Method(method)
-    if method is Method.B:
+    if method in PREDICT_METHODS:
         if size_target is not None:
-            raise ValueError("la taille cible est interdite pour la méthode B")
+            raise ValueError(f"la taille cible est interdite pour la méthode {method}")
         return
     if size_target is None:
         raise ValueError(f"la taille cible est obligatoire pour la méthode {method}")

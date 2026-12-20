@@ -5,18 +5,20 @@ prompt système, service d'outils, pilote, puis clôture au registre, même en e
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
 from nn_weight_writing.budget import ledger
-from nn_weight_writing.config import ModelConfig, Price, ProtocolConfig
+from nn_weight_writing.config import LotConfig, ModelConfig, Price, ProtocolConfig
 from nn_weight_writing.journal.reader import find_last
 from nn_weight_writing.providers.types import ModelProvider
 from nn_weight_writing.session import prompt
 from nn_weight_writing.session.api_driver import ApiLoopDriver
 from nn_weight_writing.session.claude_code import ClaudeCodeDriver
+from nn_weight_writing.session.decompile import load_source
 from nn_weight_writing.session.refusals import EndReason
 from nn_weight_writing.session.service import (
     BUNDLE_DIR,
@@ -25,7 +27,7 @@ from nn_weight_writing.session.service import (
     ToolService,
     make_session_id,
 )
-from nn_weight_writing.session.tools import check_size_target
+from nn_weight_writing.session.tools import Method, check_size_target
 from nn_weight_writing.tasks.io import materialize_bundle
 from nn_weight_writing.tasks.registry import TaskSpec
 
@@ -68,6 +70,36 @@ def _sha256_file(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+class CaseAlreadyFrozen(ValueError):
+    """Lot à fichier : la tentative de cette case a déjà une séance gelée (story 4-1)."""
+
+
+def frozen_case_session(lot_dir: Path, case_id: str, attempt: int) -> str | None:
+    """Séance gelée de `lot_dir` pour cette case et cette tentative, ou `None`.
+
+    Une séance en erreur (sans `freeze`) ne compte pas : elle peut être rejouée, comme au lot 1.
+    Lecture tolérante : un journal tronqué par une panne ne bloque pas la recherche.
+    """
+    for journal in sorted(Path(lot_dir).glob(f"*/{JOURNAL_FILE}")):
+        opened = frozen = False
+        with journal.open(encoding="utf-8") as handle:
+            for line in handle:
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    continue
+                if record.get("type") == "open":
+                    if record.get("case_id") != case_id or record.get("attempt") != attempt:
+                        break
+                    opened = True
+                elif record.get("type") == "freeze":
+                    frozen = True
+                    break
+        if opened and frozen:
+            return journal.parent.name
+    return None
+
+
 def run_session(
     *,
     task: TaskSpec,
@@ -88,18 +120,55 @@ def run_session(
     claude_cwd_root: Path | None = None,
     now: datetime | None = None,
     size_target: int | None = None,
+    lot_config: LotConfig | None = None,
+    case_id: str | None = None,
+    source_run: Path | None = None,
 ) -> SessionOutcome:
-    """Mène une séance ; `ledger.BudgetRefused` si les plafonds refusent l'ouverture."""
+    """Mène une séance ; `ledger.BudgetRefused` si les plafonds refusent l'ouverture.
+
+    `lot_config` (lot à fichier, story 4-1) : `case_id` obligatoire ; budget de passes de la
+    case, prédiction exigée au gel, plafond `cap_usd` du fichier.
+    """
     check_size_target(method, size_target)
+    # Méthode `decompile` (story 4-4) : réseau source vérifié avant toute réservation au registre ;
+    # `SourceRunRefused` (ValueError) si absent, non gelé, d'empreintes divergentes ou étranger.
+    if (source_run is None) == (str(method) == Method.DECOMPILE):
+        raise ValueError("--source-run obligatoire pour decompile, interdit sinon")
+    source = None
+    if source_run is not None:
+        source = load_source(source_run, task.name, task.codec.encoder_id)
+    case = None
+    if lot_config is not None:
+        if lot_config.id != lot:
+            raise ValueError(f"fichier du lot {lot_config.id} pour le lot {lot}")
+        case = lot_config.case(case_id) if case_id else None
+        if case is None:
+            raise ValueError(f"case inconnue du lot {lot} : {case_id!r}")
+        given = None if source is None else source.run
+        if given != case.source_run:
+            raise ValueError(
+                f"source {given!r} ≠ {case.source_run!r} attendue par la case {case.id}"
+            )
+    elif case_id is not None:
+        raise ValueError(f"lot {lot} sans fichier : pas de case")
+    blind = case is not None and case.blind
+    lot_runs_dir = Path(runs_dir or RUNS_DIR) / str(lot)
+    if case is not None and (done := frozen_case_session(lot_runs_dir, case.id, attempt)):
+        raise CaseAlreadyFrozen(
+            f"case {case.id}, tentative {attempt} : déjà gelée par la séance {done}"
+        )
+    pass_budget = protocol.pass_budget if case is None else case.effective_pass_budget(protocol)
     session_id = make_session_id(
         task.name, method, model.name, attempt, now or datetime.now(UTC), size_target
     )
-    run_dir = Path(runs_dir or RUNS_DIR) / str(lot) / session_id
+    run_dir = lot_runs_dir / session_id
     max_session = protocol.max_session_usd if model.billed else 0.0
-    ledger.reserve(session_id, lot, max_session, protocol, ledger_path)
+    lot_cap = None if lot_config is None else lot_config.cap_usd
+    ledger.reserve(session_id, lot, max_session, protocol, ledger_path, lot_cap_usd=lot_cap)
     service: ToolService | None = None
     detail: str | None = None
     try:
+        allow_empty = dataset in task.empty_datasets
         bundle = materialize_bundle(
             examples,
             run_dir / BUNDLE_DIR,
@@ -107,8 +176,11 @@ def run_session(
             description=task.description,
             encoder=task.codec.encoder_id,
             vocabulary=list(task.vocabulary),
+            allow_empty=allow_empty,
         )
-        system = prompt.system_prompt(method, protocol.pass_budget, size_target)
+        system = prompt.system_prompt(
+            method, pass_budget, size_target, prediction=lot_config is not None, blind=blind
+        )
         system_path = run_dir / prompt.SYSTEM_PROMPT_FILE
         system_path.write_bytes(system.encode("utf-8"))
         provider_name = provider.name if provider is not None else model.provider
@@ -135,9 +207,20 @@ def run_session(
             size_target=size_target,
             max_tokens=model.max_tokens if api else None,
             call_timeout_s=call_timeout,
+            lot_file_sha256=None if lot_config is None else lot_config.sha256,
+            case_id=None if case is None else case.id,
+            pass_budget=None if case is None else pass_budget,
+            source_run=None if source is None else source.record,
+            blind=blind,
         )
-        service = ToolService(run_dir, task.codec, info, protocol)
-        task_text = prompt.task_message(bundle)
+        service = ToolService(
+            run_dir, task.codec, info, protocol, source=source, allow_empty=allow_empty
+        )
+        # Aveugle (story 4-7) : labels = classes du décodeur du réseau, pas le vocabulaire.
+        labels = tuple(task.codec.class_ids) if blind else ()
+        task_text = prompt.task_message(
+            bundle, blind=blind, labels=labels, images=service.shows_images
+        )
         if model.driver == "claude_code":
             ClaudeCodeDriver(
                 model,

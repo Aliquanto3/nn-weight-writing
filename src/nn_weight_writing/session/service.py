@@ -8,6 +8,8 @@ autre fil que le lecteur du flux.
 
 from __future__ import annotations
 
+import base64
+import math
 import re
 import threading
 import time
@@ -20,11 +22,13 @@ import numpy as np
 from nn_weight_writing import sandbox
 from nn_weight_writing.config import ProtocolConfig, load_protocol
 from nn_weight_writing.journal.schema import (
+    LOT_FILE_SCHEMA_VERSION,
     EndEvent,
     FreezeEvent,
     ModelCallEvent,
     OpenEvent,
     PassEvent,
+    PredictionEvent,
     RefusalEvent,
     ScriptRunEvent,
     ToolCallEvent,
@@ -32,16 +36,24 @@ from nn_weight_writing.journal.schema import (
 from nn_weight_writing.journal.writer import JournalWriter
 from nn_weight_writing.network import io as netio
 from nn_weight_writing.network.layers import forward
+from nn_weight_writing.providers.types import ImagePart
 from nn_weight_writing.sandbox.audit import audit
 from nn_weight_writing.sandbox.filter import Profile
+from nn_weight_writing.session.decompile import SourceNetwork, sandbox_payload
 from nn_weight_writing.session.refusals import EndReason, RefusalCode
 from nn_weight_writing.session.tools import (
+    PREDICT_METHODS,
+    PREDICTION_FIELD,
+    PREDICTION_MAX,
+    PREDICTION_MIN,
+    SHOW_EXAMPLES,
     TOOLS_BY_NAME,
     Method,
     argument_errors,
     check_size_target,
     size_label,
     size_window,
+    tool_family,
 )
 from nn_weight_writing.tasks.base import Codec
 from nn_weight_writing.tasks.io import read_bundle
@@ -52,6 +64,7 @@ FROZEN_DIR = "frozen"
 SCRIPT_FILE = "script.py"
 RULES_FILE = "rules.py"
 DETAIL_LIMIT = 2000
+IMAGE_MEDIA_TYPE = "image/png"
 
 
 def model_slug(model: str) -> str:
@@ -103,6 +116,15 @@ class OpenInfo:
     size_target: int | None = None
     max_tokens: int | None = None
     call_timeout_s: float | None = None
+    # Lot à fichier (story 4-1) : empreinte de `lot-N.toml`, case jouée et budget de passes
+    # effectif de la case (0 admis). Sans `lot_file_sha256`, séance d'avant la story 4-1.
+    lot_file_sha256: str | None = None
+    case_id: str | None = None
+    pass_budget: int | None = None
+    # Méthode `decompile` (story 4-4) : séance source et empreinte, écrites dans `open`.
+    source_run: dict | None = None
+    # Décompilation à l'aveugle (story 4-7) : écrit dans `open` seulement quand c'est vrai.
+    blind: bool = False
 
 
 class ToolRefusal(Exception):
@@ -121,19 +143,44 @@ class ToolService:
         codec: Codec,
         info: OpenInfo,
         config: ProtocolConfig | None = None,
+        source: SourceNetwork | None = None,
+        *,
+        allow_empty: bool = False,
     ) -> None:
         self.run_dir = Path(run_dir)
         self.config = config or load_protocol()
-        self.bundle = read_bundle(self.run_dir / BUNDLE_DIR)
+        # `allow_empty` : jeu `empty_datasets` de la tâche (4-2), paquet vide admis.
+        self.bundle = read_bundle(self.run_dir / BUNDLE_DIR, allow_empty=allow_empty)
         if codec.encoder_id != self.bundle.encoder:
             raise ValueError(f"encodeur {codec.encoder_id} ≠ paquet {self.bundle.encoder}")
         self.codec = codec
+        # Tâche d'images (4-2) : `show_examples` au catalogue ; ses images ne vont qu'au modèle.
+        self.shows_images = getattr(codec, "image_shape", None) is not None
+        self._media: list[ImagePart] = []
         self.method = Method(info.method)
         check_size_target(self.method, info.size_target)
+        if (source is None) == (self.method is Method.DECOMPILE):
+            raise ValueError("réseau source obligatoire pour decompile, interdit sinon")
+        self.source = source
+        if info.blind and self.method is not Method.DECOMPILE:
+            raise ValueError("blind réservé à la méthode decompile")
+        self.blind = info.blind
+        self._explore_payload: dict | None = None
+        self._pass_log = ""
         self.size_target = info.size_target
         self.frozen_dir = self.run_dir / FROZEN_DIR
+        # Lot à fichier : prédiction exigée au gel, budget de la case, journal en version 2.
+        self.requires_prediction = info.lot_file_sha256 is not None
+        if info.pass_budget is not None and not self.requires_prediction:
+            raise ValueError("budget de passes de case sans fichier de lot")
+        self.pass_budget = self.config.pass_budget if info.pass_budget is None else info.pass_budget
+        if type(self.pass_budget) is not int or self.pass_budget < 0:
+            raise ValueError(f"budget de passes invalide : {self.pass_budget!r}")
         self.passes_used = 0
         self.freeze_attempts = 0
+        # Première prédiction valide reçue au gel : scellée (événement `prediction`) et seule à
+        # faire foi, même si ce gel échoue ensuite ; les suivantes ne restent que dans tool_call.
+        self.prediction: float | None = None
         self.ended = False
         # Gel réussi : plus aucun outil. Le journal est clos aussitôt, sauf si le pilote garde la
         # main (`close_on_freeze = False`) pour y verser l'usage de fin de flux avant `end`.
@@ -158,9 +205,12 @@ class ToolService:
         self.script: str | None = None
         self.rules: str | None = None
         self._inputs: np.ndarray | None = None
-        self.journal = JournalWriter(
-            self.run_dir / JOURNAL_FILE, self.config.journal_schema_version
+        schema_version = (
+            LOT_FILE_SCHEMA_VERSION
+            if self.requires_prediction
+            else self.config.journal_schema_version
         )
+        self.journal = JournalWriter(self.run_dir / JOURNAL_FILE, schema_version)
         self.journal.write(
             OpenEvent(
                 session_id=self.run_dir.name,
@@ -173,7 +223,7 @@ class ToolService:
                 provider=info.provider,
                 attempt=info.attempt,
                 seed=info.seed,
-                pass_budget=self.config.pass_budget,
+                pass_budget=self.pass_budget,
                 size_target=info.size_target,
                 max_tokens=info.max_tokens,
                 call_timeout_s=info.call_timeout_s,
@@ -181,6 +231,10 @@ class ToolService:
                 system_prompt_sha256=info.system_prompt_sha256,
                 sampling=dict(info.sampling),
                 effort=info.effort,
+                lot_file_sha256=info.lot_file_sha256,
+                case_id=info.case_id,
+                source_run=None if source is None else source.record,
+                blind=True if info.blind else None,
             )
         )
 
@@ -188,7 +242,7 @@ class ToolService:
 
     @property
     def passes_remaining(self) -> int:
-        return max(self.config.pass_budget - self.passes_used, 0)
+        return max(self.pass_budget - self.passes_used, 0)
 
     @property
     def totals(self) -> dict:
@@ -198,8 +252,19 @@ class ToolService:
 
     def call(self, tool: str, arguments: object = None) -> dict:
         """Exécute un outil ; tout appel est journalisé (`tool_call`), refus compris."""
+        return self.call_media(tool, arguments)[0]
+
+    def call_media(self, tool: str, arguments: object = None) -> tuple[dict, list[ImagePart]]:
+        """`call`, plus les images à transmettre au modèle (`show_examples`, story 4-2).
+
+        Les images ne sont jamais journalisées : `tool_call` ne porte que les identifiants des
+        exemples (licence MNIST, option B du constat 1-4).
+        """
         with self._lock:
-            return self._call(tool, arguments)
+            self._media = []
+            result = self._call(tool, arguments)
+            media, self._media = self._media, []
+            return result, media
 
     def _call(self, tool: str, arguments: object) -> dict:
         arguments = {} if arguments is None else arguments
@@ -257,17 +322,24 @@ class ToolService:
 
     def _dispatch(self, tool: str, arguments: object) -> dict:
         spec = TOOLS_BY_NAME.get(tool) if isinstance(tool, str) else None
+        if self.shows_images and tool == SHOW_EXAMPLES.name:
+            spec = SHOW_EXAMPLES
         if spec is None:
             raise ToolRefusal(RefusalCode.UNKNOWN_TOOL, f"outil inconnu : {tool!r}")
-        if self.method not in spec.methods:
+        if tool_family(self.method) not in spec.methods:
             raise ToolRefusal(
                 RefusalCode.METHOD_NOT_ALLOWED,
                 f"{tool} n'est pas ouvert à la méthode {self.method}",
             )
-        errors = argument_errors(spec.input_schema, arguments)
+        checked = arguments
+        if tool == "freeze" and self.requires_prediction and isinstance(arguments, dict):
+            # La prédiction est jugée par freeze (refus nommé, tentative décomptée).
+            checked = {k: v for k, v in arguments.items() if k != PREDICTION_FIELD}
+        errors = argument_errors(spec.input_schema, checked)
         if errors:
             raise ToolRefusal(RefusalCode.INVALID_ARGUMENTS, "; ".join(errors))
-        if spec.mutates_production and self.passes_used >= self.config.pass_budget:
+        # Budget nul (lot à fichier) : aucune « dernière passe », la production reste modifiable.
+        if spec.mutates_production and 0 < self.pass_budget <= self.passes_used:
             raise ToolRefusal(
                 RefusalCode.MUTATION_AFTER_BUDGET,
                 "budget de passes épuisé : seul freeze reste permis",
@@ -389,14 +461,32 @@ class ToolService:
         self.rules = code
         return {"ok": True}
 
+    def _tool_show_examples(self) -> dict:
+        """Planches des exemples pour le modèle ; le résultat journalisé : identifiants seuls."""
+        examples = self.bundle.examples
+        per_sheet = self.codec.per_sheet
+        self._media = [
+            ImagePart(IMAGE_MEDIA_TYPE, base64.b64encode(png).decode("ascii"))
+            for png in self.codec.sheets([e.raw for e in examples])
+        ]
+        listed = [
+            {"id": e.id, "sheet": i // per_sheet + 1, "position": i % per_sheet + 1}
+            for i, e in enumerate(examples)
+        ]
+        return {"examples": listed, "sheets": len(self._media)}
+
     def _tool_run_on_examples(self) -> dict:
-        if self.passes_used >= self.config.pass_budget:
+        if self.passes_used >= self.pass_budget:
+            if self.pass_budget == 0:
+                raise ToolRefusal(
+                    RefusalCode.PASS_BUDGET_EXHAUSTED, "budget de 0 passe : aucune passe permise"
+                )
             raise ToolRefusal(
                 RefusalCode.PASS_BUDGET_EXHAUSTED,
-                f"{self.config.pass_budget} passes consommées : seul freeze reste permis",
+                f"{self.pass_budget} passes consommées : seul freeze reste permis",
             )
         self.passes_used += 1  # décompte avant exécution (AD-6)
-        valid, outputs, error = self._execute()
+        valid, outputs, error = self._execute(explore=True)
         self.journal.write(
             PassEvent(
                 number=self.passes_used,
@@ -406,24 +496,35 @@ class ToolService:
                 error=error,
             )
         )
-        return {
+        result = {
             "pass": self.passes_used,
             "remaining": self.passes_remaining,
             "valid": valid,
             "outputs": outputs,
             "error": error,
         }
+        if self.method is Method.DECOMPILE:
+            # Seul moyen de regarder les poids : ce que le programme affiche (`print`).
+            result["log"] = self._pass_log
+        return result
 
-    def _tool_freeze(self, blocks: list | None = None) -> dict:
+    def _tool_freeze(self, blocks: list | None = None, predicted_accuracy: object = None) -> dict:
         self.freeze_attempts += 1
         if self.freeze_attempts > self.config.max_freeze_attempts:
             raise ToolRefusal(
                 RefusalCode.FREEZE_ATTEMPTS_EXHAUSTED,
                 f"au plus {self.config.max_freeze_attempts} tentatives de gel",
             )
-        if self.method is Method.B:
+        if self.requires_prediction:
+            prediction = self._check_prediction(predicted_accuracy)
+            if self.prediction is None:
+                # Scellée dès sa réception, avant toute autre vérification du gel : elle précède
+                # donc toujours `freeze` et ne dépend pas de l'issue de ce gel.
+                self.prediction = prediction
+                self.journal.write(PredictionEvent(predicted_accuracy=prediction))
+        if self.method in PREDICT_METHODS:
             if blocks is not None:
-                raise ToolRefusal(RefusalCode.INVALID_BLOCKS, "B se gèle sans blocs")
+                raise ToolRefusal(RefusalCode.INVALID_BLOCKS, f"{self.method} se gèle sans blocs")
             if self.rules is None:
                 raise ToolRefusal(RefusalCode.NO_PRODUCTION, "aucune règle soumise")
         else:
@@ -433,6 +534,25 @@ class ToolService:
         self._write_frozen(blocks, valid)
         self._end_after_call = True
         return {"frozen": True}
+
+    @staticmethod
+    def _check_prediction(value: object) -> float:
+        if value is None:
+            raise ToolRefusal(
+                RefusalCode.PREDICTION_MISSING,
+                f"{PREDICTION_FIELD} obligatoire : exactitude attendue sur le réservé, en %",
+            )
+        # Bornes comparées avant `float()` : un entier JSON géant (10**400) ne déborde pas.
+        if (
+            type(value) not in (int, float)
+            or (type(value) is float and not math.isfinite(value))
+            or not PREDICTION_MIN <= value <= PREDICTION_MAX
+        ):
+            raise ToolRefusal(
+                RefusalCode.PREDICTION_INVALID,
+                f"{PREDICTION_FIELD} doit être un nombre de 0 à 100 : {value!r}"[:200],
+            )
+        return float(value)
 
     # --- Production ------------------------------------------------------------------------
 
@@ -489,18 +609,32 @@ class ToolService:
             self._inputs = np.stack(rows)
         return self._inputs
 
-    def _execute(self) -> tuple[bool, list, str | None]:
-        """Exécute la production sur les exemples : (valide, sorties, erreur)."""
+    def _explore_names(self) -> dict:
+        """`decompile` : poids, manifeste et codec du réseau source, calculés une seule fois."""
+        if self._explore_payload is None:
+            raws = [e.raw for e in self.bundle.examples]
+            self._explore_payload = sandbox_payload(
+                self.source, self.codec.encode, raws, blind=self.blind
+            )
+        return self._explore_payload
+
+    def _execute(self, explore: bool = False) -> tuple[bool, list, str | None]:
+        """Exécute la production sur les exemples : (valide, sorties, erreur).
+
+        `explore` (passe d'une séance `decompile`) : le programme reçoit WEIGHTS, MANIFEST et
+        `encode`. Le gel et la mesure l'exécutent sans eux : il doit tenir seul.
+        """
         ids = [e.id for e in self.bundle.examples]
-        if self.method is Method.B:
+        if self.method in PREDICT_METHODS:
             if self.rules is None:
                 return False, [], "aucune règle soumise"
+            payload: dict = {"examples": [e.raw for e in self.bundle.examples]}
+            if explore and self.method is Method.DECOMPILE:
+                payload["decompile"] = self._explore_names()
             result = sandbox.run(
-                self.rules,
-                Profile.B,
-                {"examples": [e.raw for e in self.bundle.examples]},
-                timeout_s=self.config.exec_timeout_s,
+                self.rules, Profile.B, payload, timeout_s=self.config.exec_timeout_s
             )
+            self._pass_log = result.log
             if not isinstance(result.value, list):
                 return False, [], result.error
             outputs = [{"id": i, **item} for i, item in zip(ids, result.value, strict=True)]
@@ -508,6 +642,8 @@ class ToolService:
         weights = self._current_weights()
         if self.manifest is None or weights is None:
             return False, [], "aucun réseau complet"
+        if not ids:
+            return True, [], None  # jeu sans exemple (`noexamples`, 4-2) : rien à exécuter
         x = self._encoded_inputs()
         n_in = self.manifest["layers"][0]["in"]
         if x.ndim != 2 or x.shape[1] != n_in:
@@ -531,7 +667,7 @@ class ToolService:
         self.frozen_dir.mkdir(parents=False, exist_ok=False)
         payloads: dict[str, bytes] = {}
         size_nominal = size_script = size_zlib = 0
-        if self.method is Method.B:
+        if self.method in PREDICT_METHODS:
             payloads[RULES_FILE] = self.rules.encode("utf-8")
             size_script = len(payloads[RULES_FILE])
         else:

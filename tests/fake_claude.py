@@ -51,6 +51,11 @@ async def main() -> int:
                 "argv": argv,
                 "stdin": stdin,
                 "system_prompt": Path(option(argv, "--system-prompt-file")).read_text("utf-8"),
+                "settings": (
+                    json.loads(Path(option(argv, "--settings")).read_text("utf-8"))
+                    if "--settings" in argv
+                    else None
+                ),
                 "cwd": str(cwd),
                 "cwd_entries": sorted(p.name for p in cwd.iterdir()),
                 "config_dir": os.environ.get("CLAUDE_CONFIG_DIR"),
@@ -75,7 +80,8 @@ async def main() -> int:
             "model": option(argv, "--model"),
             **scenario.get("init", {}),
         }
-        emit(init)
+        if not scenario.get("no_init"):
+            emit(init)
         if scenario.get("hang_child"):
             # Petit-enfant qui hérite du tube de sortie : seul l'arbre entier tué libère la lecture.
             child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(3600)"])
@@ -110,6 +116,28 @@ async def main() -> int:
             for i, (name, args) in enumerate(calls):
                 result = await client.call_tool(name, args)
                 text = result.content[0].text if result.content else ""
+                # Images d'un résultat (4-2) : rendues dans le flux comme le ferait `claude`, et
+                # consignées (type, format, taille) dans `NNWW_FAKE_CLAUDE_RESULTS`.
+                images = [c for c in result.content if c.type == "image"]
+                results = os.environ.get("NNWW_FAKE_CLAUDE_RESULTS")
+                if results:
+                    with open(results, "a", encoding="utf-8") as handle:
+                        entry = {
+                            "tool": name,
+                            "text": text,
+                            "images": [(c.mime_type, len(c.data)) for c in images],
+                            "pngs": [c.data for c in images],
+                        }
+                        handle.write(json.dumps(entry) + "\n")
+                content = text
+                if images:
+                    content = [{"type": "text", "text": text}] + [
+                        {
+                            "type": "image",
+                            "source": {"type": "base64", "media_type": c.mime_type, "data": c.data},
+                        }
+                        for c in images
+                    ]
                 emit(
                     {
                         "type": "user",
@@ -119,7 +147,7 @@ async def main() -> int:
                                 {
                                     "type": "tool_result",
                                     "tool_use_id": f"toolu_{n}_{i}",
-                                    "content": text,
+                                    "content": content,
                                 }
                             ],
                         },

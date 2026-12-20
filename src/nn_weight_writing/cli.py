@@ -67,6 +67,71 @@ def _evaluate(args: argparse.Namespace) -> int:
 # --- fin du bloc evaluate ------------------------------------------------------------------------
 
 
+# --- decompile-check (story 4-4) --------------------------------------------------------------
+
+
+def _decompile_check(args: argparse.Namespace) -> int:
+    from nn_weight_writing.config import load_lot
+    from nn_weight_writing.evaluation.decompile import (
+        DEFAULT_EXACT_THRESHOLD,
+        THRESHOLD_KEY,
+        decompile_check,
+    )
+    from nn_weight_writing.evaluation.verify import EvaluationRefused
+    from nn_weight_writing.journal.reader import JournalError, find_last
+
+    try:
+        lot = load_lot(args.lot, Path(args.lots_dir) if args.lots_dir else None)
+    except (ValueError, OSError) as exc:
+        print(f"fichier de lot refusé : {exc}", file=sys.stderr)
+        return 2
+    # Seuil scellé par le fichier de lot : `--threshold` ne le remplace pas (revue 4-4).
+    threshold, source = DEFAULT_EXACT_THRESHOLD, "default"
+    sealed = None if lot is None else lot.thresholds.get(THRESHOLD_KEY)
+    if sealed is not None:
+        threshold, source = sealed, f"lot-{args.lot}.toml [thresholds].{THRESHOLD_KEY}"
+        if args.threshold is not None and args.threshold != sealed:
+            print(
+                f"--threshold {args.threshold} refusé : seuil scellé {sealed} ({source})",
+                file=sys.stderr,
+            )
+            return 2
+    elif args.threshold is not None:
+        threshold, source = args.threshold, "--threshold"
+    # Source pré-enregistrée par la case de la séance (champ `source_run`).
+    expected = None
+    if lot is not None:
+        try:
+            opened = find_last(Path(args.session_dir) / "journal.jsonl", "open") or {}
+        except (JournalError, ValueError, OSError) as exc:
+            print(f"decompile-check refusé : journal illisible : {exc}", file=sys.stderr)
+            return 1
+        case = lot.case(opened.get("case_id")) if opened.get("case_id") else None
+        if case is None:
+            print(f"decompile-check refusé : séance sans case du lot {args.lot}", file=sys.stderr)
+            return 1
+        expected = case.source_run
+    try:
+        out = decompile_check(
+            Path(args.session_dir),
+            Path(args.heldout_root),
+            source_run=Path(args.source_run),
+            rules_files=[Path(p) for p in args.rules],
+            dataset=args.dataset,
+            threshold=threshold,
+            threshold_source=source,
+            expected_source=expected,
+        )
+    except (EvaluationRefused, ValueError, OSError) as exc:
+        print(f"decompile-check refusé : {exc}", file=sys.stderr)
+        return 1
+    print(out)
+    return 0
+
+
+# --- fin decompile-check ----------------------------------------------------------------------
+
+
 def _datagen_legal(args: argparse.Namespace) -> int:
     from nn_weight_writing.datasets.legal import generate
 
@@ -83,9 +148,53 @@ def _datagen_legal(args: argparse.Namespace) -> int:
     return 0
 
 
+# --- 4-2 : MNIST (lot 2) et ligne de base centroïde ---------------------------------------------
+
+
+def _datagen_mnist(args: argparse.Namespace) -> int:
+    from nn_weight_writing.datasets.mnist import DEFAULT_CACHE, generate
+
+    if args.n is not None or args.n_heldout is not None:
+        print("datagen mnist : tailles fixées, --n et --n-heldout refusés", file=sys.stderr)
+        return 2
+    cache = Path(args.cache) if args.cache else DEFAULT_CACHE
+    try:
+        paths = generate(seed=args.seed, root=Path(args.root), cache_dir=cache)
+    except (FileExistsError, ValueError, OSError) as exc:
+        print(f"datagen refusé : {exc}", file=sys.stderr)
+        return 1
+    for path in paths:
+        print(path)
+    return 0
+
+
+def _centroid(args: argparse.Namespace) -> int:
+    from nn_weight_writing.baselines.centroid import run_centroid
+
+    try:
+        run_dir = run_centroid(
+            args.task,
+            Path(args.data),
+            n=args.n,
+            seed=args.seed,
+            runs_root=Path(args.runs_root),
+            lot=args.lot,
+        )
+    except (FileExistsError, ValueError) as exc:
+        print(f"centroïde refusé : {exc}", file=sys.stderr)
+        return 1
+    print(run_dir)
+    return 0
+
+
+# --- fin 4-2 ---
+
+
 def _datagen(args: argparse.Namespace) -> int:
     if args.task == "legal":
         return _datagen_legal(args)
+    if args.task == "mnist":
+        return _datagen_mnist(args)
     from nn_weight_writing.datasets.toy import generate
     from nn_weight_writing.tasks.toy import TASKS
 
@@ -156,16 +265,66 @@ def _retrain(args: argparse.Namespace) -> int:
     return 0
 
 
+def _case_mismatch(args: argparse.Namespace, case) -> str | None:
+    """Écart entre la ligne de commande et la case du fichier de lot (story 4-1), ou `None`."""
+    pairs = (
+        ("--task", args.task, case.task),
+        ("--dataset", args.dataset, case.dataset),
+        ("--method", args.method, case.method),
+        ("--model", args.model, case.model),
+        ("--size-target", args.size_target, case.size),
+    )
+    for flag, given, expected in pairs:
+        if given != expected:
+            return f"{flag} {given} ≠ {expected!r} attendu par la case {case.id}"
+    if not 1 <= args.attempt <= case.attempts:
+        return f"--attempt {args.attempt} hors de 1..{case.attempts} (case {case.id})"
+    # 4-4 : la source d'une case decompile est pré-enregistrée (nom de dossier seul).
+    source = Path(args.source_run).name if args.source_run else None
+    if source != case.source_run:
+        return f"--source-run {source} ≠ {case.source_run!r} attendu par la case {case.id}"
+    return None
+
+
 def _session(args: argparse.Namespace) -> int:
     from nn_weight_writing.budget.ledger import BudgetRefused
-    from nn_weight_writing.config import load_models, load_pricing, load_protocol
-    from nn_weight_writing.session.run import RUNS_DIR, run_session
+    from nn_weight_writing.config import load_lot, load_models, load_pricing, load_protocol
+    from nn_weight_writing.session.run import RUNS_DIR, CaseAlreadyFrozen, run_session
     from nn_weight_writing.tasks.registry import examples_path, get_task
+
+    # --- 4-4 : méthode decompile ---
+    if (args.source_run is None) == (args.method == "decompile"):
+        print("--source-run : obligatoire pour decompile, interdit sinon", file=sys.stderr)
+        return 2
+    # --- fin 4-4 ---
 
     models = load_models()
     if args.model not in models:
         print(f"modèle inconnu : {args.model} ; connus : {', '.join(models)}", file=sys.stderr)
         return 2
+    # --- 4-1 : fichier de lot (cases pré-enregistrées) ---
+    try:
+        lot_config = load_lot(args.lot, Path(args.lots_dir) if args.lots_dir else None, models)
+    except (ValueError, OSError) as exc:
+        print(f"fichier de lot refusé : {exc}", file=sys.stderr)
+        return 2
+    if lot_config is None and args.case is not None:
+        print(f"--case refusé : le lot {args.lot} n'a pas de fichier de lot", file=sys.stderr)
+        return 2
+    if lot_config is not None:
+        if args.case is None:
+            ids = ", ".join(c.id for c in lot_config.cases)
+            print(f"--case obligatoire pour le lot {args.lot} ; cases : {ids}", file=sys.stderr)
+            return 2
+        case = lot_config.case(args.case)
+        if case is None:
+            print(f"case inconnue du lot {args.lot} : {args.case}", file=sys.stderr)
+            return 2
+        mismatch = _case_mismatch(args, case)
+        if mismatch:
+            print(f"séance hors protocole du lot : {mismatch}", file=sys.stderr)
+            return 2
+    # --- fin 4-1 ---
     model = models[args.model]
     prices = load_pricing()
     if model.id not in prices:
@@ -199,6 +358,7 @@ def _session(args: argparse.Namespace) -> int:
     if not examples.is_file():
         print(f"exemples absents : {examples}", file=sys.stderr)
         return 2
+    from nn_weight_writing.session.decompile import SourceRunRefused
     from nn_weight_writing.session.tools import check_size_target
 
     try:
@@ -222,8 +382,14 @@ def _session(args: argparse.Namespace) -> int:
             runs_dir=Path(args.runs_dir) if args.runs_dir else RUNS_DIR,
             ledger_path=Path(args.ledger) if args.ledger else None,
             claude_executable=json.loads(args.claude_command),
+            lot_config=lot_config,
+            case_id=args.case,
+            source_run=Path(args.source_run) if args.source_run else None,
         )
-    except BudgetRefused as exc:
+    except SourceRunRefused as exc:
+        print(f"séance refusée : {exc}", file=sys.stderr)
+        return 2
+    except (BudgetRefused, CaseAlreadyFrozen) as exc:
         print(f"séance refusée : {exc}", file=sys.stderr)
         return 3
     summary = {
@@ -257,16 +423,24 @@ def _ledger_reconcile(args: argparse.Namespace) -> int:
 
 def _table(args: argparse.Namespace) -> int:
     from nn_weight_writing.budget.ledger import LEDGER_PATH
+    from nn_weight_writing.config import load_lot
     from nn_weight_writing.report.decisions import DecisionsError
     from nn_weight_writing.report.table import build, write
 
     decisions = Path(args.decisions or Path(args.out) / f"decisions-lot{args.lot}.toml")
+    try:
+        # 4-1 : un lot à fichier ajoute les prévisions au tableau ; sans fichier, rien ne change.
+        lot_config = load_lot(args.lot, Path(args.lots_dir) if args.lots_dir else None)
+    except (ValueError, OSError) as exc:
+        print(f"fichier de lot refusé : {exc}", file=sys.stderr)
+        return 2
     try:
         result = build(
             Path(args.root),
             args.lot,
             decisions_path=decisions,
             ledger_path=Path(args.ledger) if args.ledger else LEDGER_PATH,
+            lot_config=lot_config,
         )
     except DecisionsError as exc:
         print(f"table refusée : {exc}", file=sys.stderr)
@@ -328,7 +502,21 @@ def _publish_rules(root: Path, config: str | None, env_file: str | None):
             f"raw réservés contrôlés : {reserved.count} ; sautés (moins de 12 caractères) : "
             f"{reserved.skipped}"
         )
-    rules = Rules(secrets, reserved, frozenset(settings.r_tasks), settings.r_republish)
+    # Revue 4-2 : tâches d'images (aucun code publié) et contrôle de recopie de leurs séances.
+    from nn_weight_writing.sandbox.audit import published_copies
+    from nn_weight_writing.tasks.registry import TASKS
+
+    image_tasks = frozenset(
+        name for name, spec in TASKS.items() if getattr(spec.codec, "image_shape", None)
+    )
+    rules = Rules(
+        secrets,
+        reserved,
+        frozenset(settings.r_tasks),
+        settings.r_republish,
+        image_tasks=image_tasks,
+        copy_check=published_copies,
+    )
     return rules
 
 
@@ -377,6 +565,8 @@ def _publish(args: argparse.Namespace) -> int:
     )
     print(f"archive de R : {result.r_status}")
     print(f"ignorés : {len(result.ignored)}")
+    for line in result.withheld:
+        print(f"séance non publiée : {line}")
     print("data/ hors r_tasks et heldout/ : hors archives (collecte de 1-12a non publiée, Q11)")
     if args.dry_run:
         for name in sorted(result.runs):
@@ -413,20 +603,49 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--from-task", help="seulement les réseaux écrits pour cette tâche")
     evaluate.set_defaults(handler=_evaluate)
     # --- fin evaluate ---
+    # --- decompile-check (story 4-4) ---
+    check = sub.add_parser(
+        "decompile-check", help="mesure une séance decompile gelée, hors séance (story 4-4)"
+    )
+    check.add_argument("session_dir", help="runs/<lot>/<séance decompile gelée>")
+    check.add_argument("--heldout-root", required=True, help="racine des jeux réservés")
+    check.add_argument("--source-run", required=True, help="dossier gelé du réseau source")
+    check.add_argument(
+        "--rules", nargs="*", default=[], metavar="FILE", help="règles B à comparer (fichiers .py)"
+    )
+    check.add_argument("--dataset", help="jeu réservé, si la tâche en a plusieurs")
+    check.add_argument("--lot", type=int, default=6, help="lot dont le fichier scelle le seuil")
+    check.add_argument("--lots-dir", help="défaut : config/lots/")
+    check.add_argument(
+        "--threshold", type=float, help="accord minimal d'une traduction exacte (0 à 1)"
+    )
+    check.set_defaults(handler=_decompile_check)
+    # --- fin decompile-check ---
     datagen = sub.add_parser(
         "datagen", help="génère les jeux jouet ou ceux de S et S-réservé (AD-16)"
     )
-    datagen.add_argument("task", choices=["parity", "compare", "automaton", "all", "legal"])
+    datagen.add_argument(
+        "task", choices=["parity", "compare", "automaton", "all", "legal", "mnist"]
+    )
     datagen.add_argument("--seed", type=int, required=True, help="graine explicite")
     datagen.add_argument("--n", type=int, default=None, help="jouet : jeu de séance (256)")
     datagen.add_argument("--n-heldout", type=int, default=None, help="jouet : jeu réservé (400)")
     datagen.add_argument("--root", default=".", help="racine de data/ et heldout/")
+    datagen.add_argument("--cache", help="mnist : cache des fichiers IDX, hors dépôt")
     datagen.set_defaults(handler=_datagen)
     train = sub.add_parser("train", help="témoin C : entraîne l'architecture de référence")
     train.add_argument(
         "task",
         # --- 1-13 : legal_r (témoins C et F sur l'entraînement de R) ---
-        choices=["parity", "compare", "automaton", "legal_s", "legal_s_reserved", "legal_r"],
+        choices=[
+            "parity",
+            "compare",
+            "automaton",
+            "legal_s",
+            "legal_s_reserved",
+            "legal_r",
+            "mnist",  # 4-2
+        ],
         # --- fin 1-13 ---
     )
     train.add_argument("--prepared", action="store_true", help="témoin F : entrées préparées")
@@ -436,6 +655,18 @@ def build_parser() -> argparse.ArgumentParser:
     train.add_argument("--lot", default="toy")
     train.add_argument("--runs-root", default="runs")
     train.set_defaults(handler=_train)
+    # --- 4-2 ---
+    centroid = sub.add_parser("centroid", help="ligne de base : image moyenne par classe")
+    centroid.add_argument("task", choices=["mnist"])
+    centroid.add_argument("--data", required=True, help="data/<task>/train")
+    centroid.add_argument("--n", type=int, required=True, help="nombre d'exemples étiquetés")
+    centroid.add_argument(
+        "--seed", type=int, default=0, help="nomme le dossier ; les N premiers, comme C"
+    )
+    centroid.add_argument("--lot", default="2")
+    centroid.add_argument("--runs-root", default="runs")
+    centroid.set_defaults(handler=_centroid)
+    # --- fin 4-2 ---
     retrain = sub.add_parser(
         "retrain", help="C « même réseau » : réentraîne l'architecture gelée d'une séance"
     )
@@ -450,7 +681,13 @@ def build_parser() -> argparse.ArgumentParser:
     session = sub.add_parser("session", help="mène une séance d'écriture (AD-10, AD-11, AD-14)")
     session.add_argument("--task", required=True)
     session.add_argument("--dataset", required=True, help="data/<task>/<dataset>/examples.jsonl")
-    session.add_argument("--method", required=True, choices=["A-program", "A-literal", "B"])
+    session.add_argument(
+        "--method", required=True, choices=["A-program", "A-literal", "B", "decompile"]
+    )
+    session.add_argument(
+        "--source-run",
+        help="decompile : runs/<lot>/<séance> gelée du réseau à traduire (empreintes vérifiées)",
+    )
     session.add_argument("--model", required=True, help="nom dans config/models.toml")
     session.add_argument(
         "--size-target",
@@ -463,6 +700,8 @@ def build_parser() -> argparse.ArgumentParser:
     session.add_argument("--data-dir", help="défaut : data/")
     session.add_argument("--runs-dir", help="défaut : runs/")
     session.add_argument("--ledger", help="défaut : budget/ledger.csv")
+    session.add_argument("--case", help="case de config/lots/lot-N.toml (lot à fichier seulement)")
+    session.add_argument("--lots-dir", help="défaut : config/lots/")
     session.add_argument(
         "--claude-command",
         default='["claude"]',
@@ -487,6 +726,7 @@ def build_parser() -> argparse.ArgumentParser:
     table.add_argument("--strict", action="store_true", help="code 1 s'il reste un point ouvert")
     table.add_argument("--config", help="publish.toml des contrôles (défaut : config/)")
     table.add_argument("--env-file", help="fichier .env des secrets (défaut : .env du dépôt)")
+    table.add_argument("--lots-dir", help="dossier des fichiers de lot (défaut : config/lots/)")
     table.set_defaults(handler=_table)
     # --- fin table ---
     # --- publish (story 1-14) ---

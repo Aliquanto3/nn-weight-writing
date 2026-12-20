@@ -11,15 +11,26 @@ from typing import ClassVar
 
 ENVELOPE = ("schema_version", "seq", "ts", "type")
 
+# Version 2 (story 4-1) : séance d'un lot à fichier `config/lots/lot-N.toml` (`open` porte
+# `lot_file_sha256` et `case_id`, événement `prediction` avant `freeze`). Les séances d'un lot
+# sans fichier gardent la version de `protocol.toml` (1).
+LOT_FILE_SCHEMA_VERSION = 2
+SUPPORTED_SCHEMA_VERSIONS = frozenset({1, LOT_FILE_SCHEMA_VERSION})
+
 
 @dataclass(frozen=True)
 class Event:
     TYPE: ClassVar[str] = ""
+    # Champs omis de la ligne quand ils valent `None` : un journal de version 1 reste identique.
+    OMIT_IF_NONE: ClassVar[frozenset[str]] = frozenset()
 
 
 @dataclass(frozen=True)
 class OpenEvent(Event):
     TYPE: ClassVar[str] = "open"
+    OMIT_IF_NONE: ClassVar[frozenset[str]] = frozenset(
+        {"lot_file_sha256", "case_id", "source_run", "blind"}
+    )
     session_id: str
     task: str
     dataset: str
@@ -41,6 +52,14 @@ class OpenEvent(Event):
     # antérieurs, None pour le pilote Claude Code ou un fournisseur sans délai connu.
     max_tokens: int | None = None
     call_timeout_s: float | None = None
+    # Lot à fichier (story 4-1) : empreinte de `lot-N.toml` et case jouée ; `pass_budget` est
+    # alors le budget effectif de la case. Omis pour un lot sans fichier.
+    lot_file_sha256: str | None = None
+    case_id: str | None = None
+    # Méthode `decompile` (story 4-4) : séance source et empreinte d'arbre de son réseau gelé.
+    source_run: dict | None = None
+    # Décompilation à l'aveugle (story 4-7) : présent (true) seulement pour une séance aveugle.
+    blind: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -97,6 +116,14 @@ class RefusalEvent(Event):
 
 
 @dataclass(frozen=True)
+class PredictionEvent(Event):
+    """Exactitude attendue par l'agent sur le jeu réservé, en %, écrite juste avant `freeze`."""
+
+    TYPE: ClassVar[str] = "prediction"
+    predicted_accuracy: float
+
+
+@dataclass(frozen=True)
 class FreezeEvent(Event):
     TYPE: ClassVar[str] = "freeze"
     files: dict
@@ -127,6 +154,7 @@ EVENT_TYPES: dict[str, type[Event]] = {
         PassEvent,
         ScriptRunEvent,
         RefusalEvent,
+        PredictionEvent,
         FreezeEvent,
         EndEvent,
     )
@@ -135,7 +163,16 @@ EVENT_TYPES: dict[str, type[Event]] = {
 
 # Champs ajoutés après coup, avec valeur par défaut : absents des journaux plus anciens, admis.
 OPTIONAL_FIELDS = frozenset(
-    {"cache_write_1h_tokens", "size_target", "max_tokens", "call_timeout_s"}
+    {
+        "cache_write_1h_tokens",
+        "size_target",
+        "max_tokens",
+        "call_timeout_s",
+        "lot_file_sha256",
+        "case_id",
+        "source_run",
+        "blind",
+    }
 )
 
 

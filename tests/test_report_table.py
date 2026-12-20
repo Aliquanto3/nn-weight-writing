@@ -359,3 +359,142 @@ def test_fingerprint_ignores_eval_timestamp(root):
         path.write_text(json.dumps(data), "utf-8")
     assert heldout.is_dir()
     assert build(root, 1).markdown == first.markdown
+
+
+# --- lot à fichier : prévisions et mesure (4-1) -------------------------------------------------
+
+LOT9_TYPED = """\
+[lot]
+id = 9
+title = "Lot typé"
+cap_usd = 12.0
+
+[thresholds]
+min_gain_pp = 5.0
+
+[[case]]
+id = "typed-Alit"
+task = "typed"
+dataset = "eval"
+method = "A-literal"
+model = "sonnet-5.5"
+size = 10000
+attempts = 2
+predicted_accuracy = 70.0
+
+[[case]]
+id = "typed-Aprog"
+task = "typed"
+dataset = "eval"
+method = "A-program"
+model = "sonnet-5.5"
+size = 10000
+attempts = 1
+predicted_accuracy = 50
+"""
+
+
+@pytest.fixture
+def lot9(tmp_path, monkeypatch):
+    """Lot 9 : A-literal t1 à 6/6 (agent 90), t2 à 4/6 (agent 60) ; A-program non gelée,
+    prédiction 40 scellée avant un gel échoué."""
+    monkeypatch.setitem(TASKS, "typed", typed_spec())
+    root = tmp_path / "artefacts"
+    heldout = root / "heldout"
+    write_heldout(heldout, "typed", "eval", TYPED_ROWS)
+    lot = root / "runs" / "9"
+    t1 = write_session(lot, attempt=1, case_id="typed-Alit", prediction=90.0, blocks=BLOCKS)
+    t2 = write_session(
+        lot,
+        attempt=2,
+        stamp="20261107T010000Z",
+        network=half_network(),
+        case_id="typed-Alit",
+        prediction=60.0,
+    )
+    write_session(lot, method="A-program", case_id="typed-Aprog", frozen=False, prediction=40.0)
+    for run_dir in (t1, t2):
+        evaluate(run_dir, heldout)
+    lots = tmp_path / "lots"
+    lots.mkdir()
+    (lots / "lot-9.toml").write_text(LOT9_TYPED, "utf-8")
+    return root, lots
+
+
+def test_lot_file_table_predictions(lot9):
+    from nn_weight_writing.config import load_lot
+
+    root, lots = lot9
+    config = load_lot(9, lots)
+    table = build(root, 9, lot_config=config)
+    literal = case(table)["prediction"]
+    assert literal == {
+        "case_ids": ["typed-Alit"],
+        "protocol_pct": 70.0,
+        "agent_mean_pct": 75.0,
+        "agent_n": 2,
+        "agent_paired_n": 2,
+        "measured_pct": 83.3333,
+        "gap_protocol_pct": 13.3333,
+        "gap_agent_pct": 8.33335,  # (100 − 90 + 66,6667 − 60) / 2
+    }
+    program = case(table, "A-program")["prediction"]
+    # Non gelée : la prédiction compte dans la moyenne, pas dans l'écart (apparié, gelées).
+    assert (program["protocol_pct"], program["agent_mean_pct"], program["agent_n"]) == (
+        50.0,
+        40.0,
+        1,
+    )
+    assert program["agent_paired_n"] == 0
+    assert (program["measured_pct"], program["gap_protocol_pct"], program["gap_agent_pct"]) == (
+        0.0,
+        -50.0,
+        None,
+    )
+    pred = table.data["predictions"]
+    assert pred["lot_file_sha256"] == config.sha256 and pred["thresholds"] == {"min_gain_pp": 5.0}
+    assert pred["mae"] == {
+        "protocol": {"mae_pct": pytest.approx(31.66665), "n": 2},
+        "agent": {"mae_pct": 8.33335, "n": 1},
+    }
+    assert table.data["costs"]["lot_cap_usd"] == 12.0
+    md = table.markdown
+    header = md.split("## 1. Cases\n", 1)[1].splitlines()[1]
+    assert header.endswith(
+        "| Prévu (protocole) | Prévu (agent, moy.) | Écart mesuré − prévu (agent, gelées) |"
+    )
+    assert "| 70,0 | 75,0 | +8,3 |" in md
+    assert "## 1 bis. Prédictions\n" in md
+    assert "| typed-Alit | 70,0 | 75,0 ; 2 | 83,3 | +13,3 | +8,3 ; 2 |" in md
+    assert "| typed-Aprog | 50,0 | 40,0 ; 1 | 0,0 | -50,0 | — ; 0 |" in md
+    assert "Erreur absolue moyenne : protocole 31,7 (2 case(s)) ; agent 8,3 (1 case(s))." in md
+    assert "- min_gain_pp = 5.0\n" in md
+
+
+def test_cli_table_lot_file_json_carries_predictions(lot9, tmp_path):
+    root, lots = lot9
+    out = tmp_path / "out"
+    argv = ["table", "--lot", "9", "--root", str(root), "--out", str(out), "--lots-dir", str(lots)]
+    assert main(argv) == 0
+    data = json.loads((out / "lot9.json").read_text("utf-8"))
+    assert data["predictions"]["rows"][0]["gap_agent_pct"] == 8.33335
+    assert "## 1 bis. Prédictions" in (out / "lot9.md").read_text("utf-8")
+
+
+def test_lot_without_file_table_unchanged(root, tmp_path):
+    """Non-régression : sans fichier de lot, ni colonnes ni section, sortie identique."""
+    lots = tmp_path / "lots"
+    lots.mkdir()
+    (lots / "lot-9.toml").write_text(LOT9_TYPED, "utf-8")  # un autre lot a son fichier
+    plain, with_dir = tmp_path / "a", tmp_path / "b"
+    assert main(["table", "--lot", "1", "--root", str(root), "--out", str(plain)]) == 0
+    argv = ["table", "--lot", "1", "--root", str(root), "--out", str(with_dir)]
+    assert main([*argv, "--lots-dir", str(lots)]) == 0
+    for name in ("lot1.md", "lot1.json"):
+        assert (plain / name).read_bytes() == (with_dir / name).read_bytes()
+    text = (plain / "lot1.md").read_text("utf-8")
+    assert "Prévu" not in text and "Prédictions" not in text
+    data = json.loads((plain / "lot1.json").read_text("utf-8"))
+    assert "predictions" not in data
+    assert all("prediction" not in c for c in data["cases"])
+    assert build(root, 1).markdown == build(root, 1, lot_config=None).markdown

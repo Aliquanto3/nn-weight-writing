@@ -1,0 +1,3021 @@
+{
+  "baselines": [],
+  "cases": [
+    {
+      "after_decisions": {
+        "accuracy_frozen_mean": 0.510375,
+        "accuracy_mean": 0.34025,
+        "accuracy_range": [
+          0.0,
+          0.52075
+        ],
+        "accuracy_sd": 0.294848,
+        "attempts": [
+          {
+            "accuracy": null,
+            "attempt": 1,
+            "state": "unfrozen"
+          },
+          {
+            "accuracy": 0.5,
+            "attempt": 2,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.52075,
+            "attempt": 3,
+            "state": "ok"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 2.663667,
+        "equiv_median": 0.440511,
+        "equiv_sum": 2.522701,
+        "evaluated_ok": 2,
+        "flagged": 0,
+        "frozen": 2,
+        "groups": {
+          "fake_known": 0.02075,
+          "held_out": null,
+          "real": 1.0
+        },
+        "legibility": null,
+        "n": 3,
+        "params_nominal": 6122.0,
+        "passes_mean": 0.0,
+        "size_script_bytes": 0.0,
+        "size_weights_zlib": 61.0
+      },
+      "all_sessions": {
+        "accuracy_frozen_mean": 0.510375,
+        "accuracy_mean": 0.34025,
+        "accuracy_range": [
+          0.0,
+          0.52075
+        ],
+        "accuracy_sd": 0.294848,
+        "attempts": [
+          {
+            "accuracy": null,
+            "attempt": 1,
+            "state": "unfrozen"
+          },
+          {
+            "accuracy": 0.5,
+            "attempt": 2,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.52075,
+            "attempt": 3,
+            "state": "ok"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 2.663667,
+        "equiv_median": 0.440511,
+        "equiv_sum": 2.522701,
+        "evaluated_ok": 2,
+        "flagged": 0,
+        "frozen": 2,
+        "groups": {
+          "fake_known": 0.02075,
+          "held_out": null,
+          "real": 1.0
+        },
+        "legibility": null,
+        "n": 3,
+        "params_nominal": 6122.0,
+        "passes_mean": 0.0,
+        "size_script_bytes": 0.0,
+        "size_weights_zlib": 61.0
+      },
+      "config": "083b5d72",
+      "method": "A-literal",
+      "model": "claude-sonnet-5-5",
+      "prediction": {
+        "agent_mean_pct": 51.666667,
+        "agent_n": 3,
+        "agent_paired_n": 2,
+        "case_ids": [
+          "S-Alit-1e4-p0"
+        ],
+        "gap_agent_pct": -1.4625,
+        "gap_protocol_pct": -20.975,
+        "measured_pct": 34.025,
+        "protocol_pct": 55.0
+      },
+      "replayed": {
+        "billed_sum": 0.0,
+        "n": 8
+      },
+      "size_target": 10000,
+      "task": "legal_s"
+    },
+    {
+      "after_decisions": {
+        "accuracy_frozen_mean": 0.569,
+        "accuracy_mean": 0.189667,
+        "accuracy_range": [
+          0.0,
+          0.569
+        ],
+        "accuracy_sd": 0.328512,
+        "attempts": [
+          {
+            "accuracy": 0.569,
+            "attempt": 1,
+            "state": "ok"
+          },
+          {
+            "accuracy": null,
+            "attempt": 2,
+            "state": "unfrozen"
+          },
+          {
+            "accuracy": null,
+            "attempt": 3,
+            "state": "unfrozen"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 4.173767,
+        "equiv_median": 0.725002,
+        "equiv_sum": 5.620743,
+        "evaluated_ok": 1,
+        "flagged": 0,
+        "frozen": 1,
+        "groups": {
+          "fake_known": 0.138,
+          "held_out": null,
+          "real": 1.0
+        },
+        "legibility": 1.0,
+        "n": 3,
+        "params_nominal": 9191.0,
+        "passes_mean": 0.333333,
+        "size_script_bytes": 0.0,
+        "size_weights_zlib": 112.0
+      },
+      "all_sessions": {
+        "accuracy_frozen_mean": 0.569,
+        "accuracy_mean": 0.189667,
+        "accuracy_range": [
+          0.0,
+          0.569
+        ],
+        "accuracy_sd": 0.328512,
+        "attempts": [
+          {
+            "accuracy": 0.569,
+            "attempt": 1,
+            "state": "ok"
+          },
+          {
+            "accuracy": null,
+            "attempt": 2,
+            "state": "unfrozen"
+          },
+          {
+            "accuracy": null,
+            "attempt": 3,
+            "state": "unfrozen"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 4.173767,
+        "equiv_median": 0.725002,
+        "equiv_sum": 5.620743,
+        "evaluated_ok": 1,
+        "flagged": 0,
+        "frozen": 1,
+        "groups": {
+          "fake_known": 0.138,
+          "held_out": null,
+          "real": 1.0
+        },
+        "legibility": 1.0,
+        "n": 3,
+        "params_nominal": 9191.0,
+        "passes_mean": 0.333333,
+        "size_script_bytes": 0.0,
+        "size_weights_zlib": 112.0
+      },
+      "config": "46cb60da",
+      "method": "A-literal",
+      "model": "claude-sonnet-5-5",
+      "prediction": {
+        "agent_mean_pct": 54.666667,
+        "agent_n": 3,
+        "agent_paired_n": 1,
+        "case_ids": [
+          "S-Alit-1e4-p2"
+        ],
+        "gap_agent_pct": 0.9,
+        "gap_protocol_pct": -39.0333,
+        "measured_pct": 18.9667,
+        "protocol_pct": 58.0
+      },
+      "replayed": {
+        "billed_sum": 0.0,
+        "n": 4
+      },
+      "size_target": 10000,
+      "task": "legal_s"
+    },
+    {
+      "after_decisions": {
+        "accuracy_frozen_mean": 0.959833,
+        "accuracy_mean": 0.959833,
+        "accuracy_range": [
+          0.9595,
+          0.96
+        ],
+        "accuracy_sd": 0.000289,
+        "attempts": [
+          {
+            "accuracy": 0.96,
+            "attempt": 1,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.9595,
+            "attempt": 2,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.96,
+            "attempt": 3,
+            "state": "ok"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 3.231083,
+        "equiv_median": 0.38598,
+        "equiv_sum": 1.193989,
+        "evaluated_ok": 3,
+        "flagged": 0,
+        "frozen": 3,
+        "groups": {
+          "fake_known": 0.920167,
+          "held_out": null,
+          "real": 0.9995
+        },
+        "legibility": 0.39034,
+        "n": 3,
+        "params_nominal": 264499.0,
+        "passes_mean": 1.333333,
+        "size_script_bytes": 3713.0,
+        "size_weights_zlib": 3191.0
+      },
+      "all_sessions": {
+        "accuracy_frozen_mean": 0.959833,
+        "accuracy_mean": 0.959833,
+        "accuracy_range": [
+          0.9595,
+          0.96
+        ],
+        "accuracy_sd": 0.000289,
+        "attempts": [
+          {
+            "accuracy": 0.96,
+            "attempt": 1,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.9595,
+            "attempt": 2,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.96,
+            "attempt": 3,
+            "state": "ok"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 3.231083,
+        "equiv_median": 0.38598,
+        "equiv_sum": 1.193989,
+        "evaluated_ok": 3,
+        "flagged": 0,
+        "frozen": 3,
+        "groups": {
+          "fake_known": 0.920167,
+          "held_out": null,
+          "real": 0.9995
+        },
+        "legibility": 0.39034,
+        "n": 3,
+        "params_nominal": 264499.0,
+        "passes_mean": 1.333333,
+        "size_script_bytes": 3713.0,
+        "size_weights_zlib": 3191.0
+      },
+      "config": "3862bd2a",
+      "method": "A-program",
+      "model": "claude-sonnet-5-5",
+      "prediction": {
+        "agent_mean_pct": 75.666667,
+        "agent_n": 3,
+        "agent_paired_n": 3,
+        "case_ids": [
+          "S-Aprog-1e5-p20"
+        ],
+        "gap_agent_pct": 20.316667,
+        "gap_protocol_pct": 5.9833,
+        "measured_pct": 95.9833,
+        "protocol_pct": 90.0
+      },
+      "replayed": {
+        "billed_sum": 0.0,
+        "n": 12
+      },
+      "size_target": 100000,
+      "task": "legal_s"
+    },
+    {
+      "after_decisions": {
+        "accuracy_frozen_mean": 0.819833,
+        "accuracy_mean": 0.819833,
+        "accuracy_range": [
+          0.645,
+          0.9315
+        ],
+        "accuracy_sd": 0.15334,
+        "attempts": [
+          {
+            "accuracy": 0.9315,
+            "attempt": 1,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.645,
+            "attempt": 2,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.883,
+            "attempt": 3,
+            "state": "ok"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 2.494467,
+        "equiv_median": 0.282872,
+        "equiv_sum": 0.826311,
+        "evaluated_ok": 3,
+        "flagged": 0,
+        "frozen": 3,
+        "groups": {
+          "fake_known": 0.893333,
+          "held_out": null,
+          "real": 0.746333
+        },
+        "legibility": 0.33879,
+        "n": 3,
+        "params_nominal": 223601.0,
+        "passes_mean": 0.0,
+        "size_script_bytes": 3717.0,
+        "size_weights_zlib": 2081.0
+      },
+      "all_sessions": {
+        "accuracy_frozen_mean": 0.819833,
+        "accuracy_mean": 0.819833,
+        "accuracy_range": [
+          0.645,
+          0.9315
+        ],
+        "accuracy_sd": 0.15334,
+        "attempts": [
+          {
+            "accuracy": 0.9315,
+            "attempt": 1,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.645,
+            "attempt": 2,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.883,
+            "attempt": 3,
+            "state": "ok"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 2.494467,
+        "equiv_median": 0.282872,
+        "equiv_sum": 0.826311,
+        "evaluated_ok": 3,
+        "flagged": 0,
+        "frozen": 3,
+        "groups": {
+          "fake_known": 0.893333,
+          "held_out": null,
+          "real": 0.746333
+        },
+        "legibility": 0.33879,
+        "n": 3,
+        "params_nominal": 223601.0,
+        "passes_mean": 0.0,
+        "size_script_bytes": 3717.0,
+        "size_weights_zlib": 2081.0
+      },
+      "config": "7fb793eb",
+      "method": "A-program",
+      "model": "claude-sonnet-5-5",
+      "prediction": {
+        "agent_mean_pct": 68.666667,
+        "agent_n": 3,
+        "agent_paired_n": 3,
+        "case_ids": [
+          "S-Aprog-1e5-p0"
+        ],
+        "gap_agent_pct": 13.316667,
+        "gap_protocol_pct": -3.0167,
+        "measured_pct": 81.9833,
+        "protocol_pct": 85.0
+      },
+      "replayed": {
+        "billed_sum": 0.0,
+        "n": 14
+      },
+      "size_target": 100000,
+      "task": "legal_s"
+    },
+    {
+      "after_decisions": {
+        "accuracy_frozen_mean": 0.924,
+        "accuracy_mean": 0.924,
+        "accuracy_range": [
+          0.88975,
+          0.9505
+        ],
+        "accuracy_sd": 0.031108,
+        "attempts": [
+          {
+            "accuracy": 0.93175,
+            "attempt": 1,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.9505,
+            "attempt": 2,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.88975,
+            "attempt": 3,
+            "state": "ok"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 2.512317,
+        "equiv_median": 0.308797,
+        "equiv_sum": 0.881236,
+        "evaluated_ok": 3,
+        "flagged": 0,
+        "frozen": 3,
+        "groups": {
+          "fake_known": 0.8865,
+          "held_out": null,
+          "real": 0.9615
+        },
+        "legibility": 0.378803,
+        "n": 3,
+        "params_nominal": 220538.0,
+        "passes_mean": 1.0,
+        "size_script_bytes": 3216.0,
+        "size_weights_zlib": 1723.0
+      },
+      "all_sessions": {
+        "accuracy_frozen_mean": 0.924,
+        "accuracy_mean": 0.924,
+        "accuracy_range": [
+          0.88975,
+          0.9505
+        ],
+        "accuracy_sd": 0.031108,
+        "attempts": [
+          {
+            "accuracy": 0.93175,
+            "attempt": 1,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.9505,
+            "attempt": 2,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.88975,
+            "attempt": 3,
+            "state": "ok"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 2.512317,
+        "equiv_median": 0.308797,
+        "equiv_sum": 0.881236,
+        "evaluated_ok": 3,
+        "flagged": 0,
+        "frozen": 3,
+        "groups": {
+          "fake_known": 0.8865,
+          "held_out": null,
+          "real": 0.9615
+        },
+        "legibility": 0.378803,
+        "n": 3,
+        "params_nominal": 220538.0,
+        "passes_mean": 1.0,
+        "size_script_bytes": 3216.0,
+        "size_weights_zlib": 1723.0
+      },
+      "config": "a4beef39",
+      "method": "A-program",
+      "model": "claude-sonnet-5-5",
+      "prediction": {
+        "agent_mean_pct": 80.0,
+        "agent_n": 3,
+        "agent_paired_n": 3,
+        "case_ids": [
+          "S-Aprog-1e5-p2"
+        ],
+        "gap_agent_pct": 12.4,
+        "gap_protocol_pct": 2.4,
+        "measured_pct": 92.4,
+        "protocol_pct": 90.0
+      },
+      "replayed": {
+        "billed_sum": 0.0,
+        "n": 12
+      },
+      "size_target": 100000,
+      "task": "legal_s"
+    },
+    {
+      "after_decisions": {
+        "accuracy_frozen_mean": 0.989375,
+        "accuracy_mean": 0.659583,
+        "accuracy_range": [
+          0.0,
+          0.995
+        ],
+        "accuracy_sd": 0.571244,
+        "attempts": [
+          {
+            "accuracy": 0.98375,
+            "attempt": 1,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.995,
+            "attempt": 2,
+            "state": "ok"
+          },
+          {
+            "accuracy": null,
+            "attempt": 3,
+            "state": "unfrozen"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 0.42645,
+        "equiv_median": 0.061357,
+        "equiv_sum": 0.179781,
+        "evaluated_ok": 2,
+        "flagged": 2,
+        "frozen": 2,
+        "groups": {
+          "fake_known": 0.995,
+          "held_out": null,
+          "real": 0.98375
+        },
+        "legibility": null,
+        "n": 3,
+        "params_nominal": 0.0,
+        "passes_mean": 0.0,
+        "size_script_bytes": 2903.0,
+        "size_weights_zlib": 0.0
+      },
+      "all_sessions": {
+        "accuracy_frozen_mean": 0.989375,
+        "accuracy_mean": 0.659583,
+        "accuracy_range": [
+          0.0,
+          0.995
+        ],
+        "accuracy_sd": 0.571244,
+        "attempts": [
+          {
+            "accuracy": 0.98375,
+            "attempt": 1,
+            "state": "ok"
+          },
+          {
+            "accuracy": 0.995,
+            "attempt": 2,
+            "state": "ok"
+          },
+          {
+            "accuracy": null,
+            "attempt": 3,
+            "state": "unfrozen"
+          }
+        ],
+        "billed_median": 0.0,
+        "billed_sum": 0.0,
+        "cross": {},
+        "duration_min_median": 0.42645,
+        "equiv_median": 0.061357,
+        "equiv_sum": 0.179781,
+        "evaluated_ok": 2,
+        "flagged": 2,
+        "frozen": 2,
+        "groups": {
+          "fake_known": 0.995,
+          "held_out": null,
+          "real": 0.98375
+        },
+        "legibility": null,
+        "n": 3,
+        "params_nominal": 0.0,
+        "passes_mean": 0.0,
+        "size_script_bytes": 2903.0,
+        "size_weights_zlib": 0.0
+      },
+      "config": "e4ebda15",
+      "method": "B",
+      "model": "claude-sonnet-5-5",
+      "prediction": {
+        "agent_mean_pct": 85.0,
+        "agent_n": 3,
+        "agent_paired_n": 2,
+        "case_ids": [
+          "S-B-p0"
+        ],
+        "gap_agent_pct": 13.9375,
+        "gap_protocol_pct": -32.0417,
+        "measured_pct": 65.9583,
+        "protocol_pct": 98.0
+      },
+      "replayed": {
+        "billed_sum": 0.0,
+        "n": 12
+      },
+      "size_target": null,
+      "task": "legal_s"
+    }
+  ],
+  "configs": {
+    "083b5d72": {
+      "driver": "claude_code",
+      "effort": "medium",
+      "max_tokens": null,
+      "pass_budget": 0,
+      "protocol_sha256": "0d753121ff3bb3a5b8eccfd603c1775cf6dba8169ded62ed62af06e0104b34f0",
+      "provider": "subscription",
+      "sampling": {},
+      "system_prompt_sha256": "3fc6d9dc5b139a44baa30193ed9c3e45744685e129f5077f716459c86f07fc4f"
+    },
+    "3862bd2a": {
+      "driver": "claude_code",
+      "effort": "medium",
+      "max_tokens": null,
+      "pass_budget": 20,
+      "protocol_sha256": "0d753121ff3bb3a5b8eccfd603c1775cf6dba8169ded62ed62af06e0104b34f0",
+      "provider": "subscription",
+      "sampling": {},
+      "system_prompt_sha256": "4276b999b513855c7ed6c43c1d859b975edc8249cf2ed0376545804e1750e73c"
+    },
+    "46cb60da": {
+      "driver": "claude_code",
+      "effort": "medium",
+      "max_tokens": null,
+      "pass_budget": 2,
+      "protocol_sha256": "0d753121ff3bb3a5b8eccfd603c1775cf6dba8169ded62ed62af06e0104b34f0",
+      "provider": "subscription",
+      "sampling": {},
+      "system_prompt_sha256": "08002c65fcf56f207d8dbb84c4038ee493e36ae586b077dbdd6dcfac6fb57803"
+    },
+    "7fb793eb": {
+      "driver": "claude_code",
+      "effort": "medium",
+      "max_tokens": null,
+      "pass_budget": 0,
+      "protocol_sha256": "0d753121ff3bb3a5b8eccfd603c1775cf6dba8169ded62ed62af06e0104b34f0",
+      "provider": "subscription",
+      "sampling": {},
+      "system_prompt_sha256": "5e575f92d4c4f59dbfe2669ba1f761b4fc75f92f1ca8aa3d441d28c2ae634b11"
+    },
+    "a4beef39": {
+      "driver": "claude_code",
+      "effort": "medium",
+      "max_tokens": null,
+      "pass_budget": 2,
+      "protocol_sha256": "0d753121ff3bb3a5b8eccfd603c1775cf6dba8169ded62ed62af06e0104b34f0",
+      "provider": "subscription",
+      "sampling": {},
+      "system_prompt_sha256": "4cbc6465a0d05a02dee2fb4b1ffa6eba48d7a4abd45bca0adf774cea334ee35b"
+    },
+    "e4ebda15": {
+      "driver": "claude_code",
+      "effort": "medium",
+      "max_tokens": null,
+      "pass_budget": 0,
+      "protocol_sha256": "0d753121ff3bb3a5b8eccfd603c1775cf6dba8169ded62ed62af06e0104b34f0",
+      "provider": "subscription",
+      "sampling": {},
+      "system_prompt_sha256": "571f07be870fe0c1780862b093d50b792dc228c85925fd1613e5dd6c5872c2d3"
+    }
+  },
+  "costs": {
+    "billed_share_of_cap": 0.0,
+    "billed_usd": 0.0,
+    "by_model": [
+      {
+        "billed_usd": 0.0,
+        "cost_equiv_usd": 11.224761,
+        "driver": "claude_code",
+        "model": "claude-sonnet-5-5"
+      }
+    ],
+    "cost_equiv_usd": 11.224761,
+    "gap_billed_usd": 0.0,
+    "gap_cost_equiv_usd": 0.0,
+    "ledger_billed_usd": 0.0,
+    "ledger_cost_equiv_usd": 11.224761,
+    "lot_cap_usd": 15.0,
+    "only_in_journals": [],
+    "only_in_ledger": []
+  },
+  "cross": [],
+  "decisions": [],
+  "flags": [
+    {
+      "example_ids": [
+        "legal-s00039"
+      ],
+      "flagged_script_runs": 1,
+      "judgement": null,
+      "kinds": {
+        "fragment_overlap": 14
+      },
+      "script_runs": 1,
+      "session": "legal_s-B-sonnet-5.5-t1-20261220T172933Z",
+      "to_judge": true
+    },
+    {
+      "example_ids": [
+        "legal-s00009",
+        "legal-s00012",
+        "legal-s00013"
+      ],
+      "flagged_script_runs": 1,
+      "judgement": null,
+      "kinds": {
+        "fragment_overlap": 7
+      },
+      "script_runs": 1,
+      "session": "legal_s-B-sonnet-5.5-t3-20261220T180707Z",
+      "to_judge": true
+    }
+  ],
+  "inputs": {
+    "eval_json": 15,
+    "fingerprint": "2349430c8d539a036235194f11faa6fa28bd8d921dc305a4507d53f29f26ef1e",
+    "journals": 80,
+    "run_json": 0
+  },
+  "lot": 4,
+  "not_evaluated": [],
+  "predictions": {
+    "lot_file_sha256": "ad9c8f0e69e197f9d0f726bf5e2a706c71d8aba556501a044faf679eeb252da1",
+    "mae": {
+      "agent": {
+        "mae_pct": 10.388889,
+        "n": 6
+      },
+      "protocol": {
+        "mae_pct": 17.241667,
+        "n": 6
+      }
+    },
+    "rows": [
+      {
+        "agent_mean_pct": 51.666667,
+        "agent_n": 3,
+        "agent_paired_n": 2,
+        "case": "legal_s/A-literal/10000/claude-sonnet-5-5/083b5d72",
+        "case_ids": [
+          "S-Alit-1e4-p0"
+        ],
+        "gap_agent_pct": -1.4625,
+        "gap_protocol_pct": -20.975,
+        "measured_pct": 34.025,
+        "protocol_pct": 55.0
+      },
+      {
+        "agent_mean_pct": 54.666667,
+        "agent_n": 3,
+        "agent_paired_n": 1,
+        "case": "legal_s/A-literal/10000/claude-sonnet-5-5/46cb60da",
+        "case_ids": [
+          "S-Alit-1e4-p2"
+        ],
+        "gap_agent_pct": 0.9,
+        "gap_protocol_pct": -39.0333,
+        "measured_pct": 18.9667,
+        "protocol_pct": 58.0
+      },
+      {
+        "agent_mean_pct": 75.666667,
+        "agent_n": 3,
+        "agent_paired_n": 3,
+        "case": "legal_s/A-program/100000/claude-sonnet-5-5/3862bd2a",
+        "case_ids": [
+          "S-Aprog-1e5-p20"
+        ],
+        "gap_agent_pct": 20.316667,
+        "gap_protocol_pct": 5.9833,
+        "measured_pct": 95.9833,
+        "protocol_pct": 90.0
+      },
+      {
+        "agent_mean_pct": 68.666667,
+        "agent_n": 3,
+        "agent_paired_n": 3,
+        "case": "legal_s/A-program/100000/claude-sonnet-5-5/7fb793eb",
+        "case_ids": [
+          "S-Aprog-1e5-p0"
+        ],
+        "gap_agent_pct": 13.316667,
+        "gap_protocol_pct": -3.0167,
+        "measured_pct": 81.9833,
+        "protocol_pct": 85.0
+      },
+      {
+        "agent_mean_pct": 80.0,
+        "agent_n": 3,
+        "agent_paired_n": 3,
+        "case": "legal_s/A-program/100000/claude-sonnet-5-5/a4beef39",
+        "case_ids": [
+          "S-Aprog-1e5-p2"
+        ],
+        "gap_agent_pct": 12.4,
+        "gap_protocol_pct": 2.4,
+        "measured_pct": 92.4,
+        "protocol_pct": 90.0
+      },
+      {
+        "agent_mean_pct": 85.0,
+        "agent_n": 3,
+        "agent_paired_n": 2,
+        "case": "legal_s/B/None/claude-sonnet-5-5/e4ebda15",
+        "case_ids": [
+          "S-B-p0"
+        ],
+        "gap_agent_pct": 13.9375,
+        "gap_protocol_pct": -32.0417,
+        "measured_pct": 65.9583,
+        "protocol_pct": 98.0
+      }
+    ],
+    "thresholds": {
+      "effet_min_points": 5.0,
+      "reference_lot1_A_literal": 60.2,
+      "reference_lot1_B": 99.1,
+      "regle": "moyenne(0) <= moyenne(20) - 5 et max(0) < min(20)"
+    },
+    "title": "Budget de passes 0 / 2 / 20 sur S"
+  },
+  "removed": [],
+  "same_network": [],
+  "sessions": [
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/A-literal/10000/claude-sonnet-5-5/083b5d72",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.776,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : skills présent : ['.t",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-A-literal-1e4-sonnet-5.5-t1-20261220T173255Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/A-literal/10000/claude-sonnet-5-5/46cb60da",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.2,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : skills présent : ['.t",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-A-literal-1e4-sonnet-5.5-t1-20261220T173336Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/A-literal/10000/claude-sonnet-5-5/083b5d72",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.009,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : plugins présent : ['.",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-A-literal-1e4-sonnet-5.5-t1-20261220T174441Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/A-literal/10000/claude-sonnet-5-5/46cb60da",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.003,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : plugins présent : ['.",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-A-literal-1e4-sonnet-5.5-t1-20261220T174453Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/A-literal/10000/claude-sonnet-5-5/083b5d72",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 3.683,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : agents hors intégrés : ['web-fetch']",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-A-literal-1e4-sonnet-5.5-t1-20261220T175935Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/A-literal/10000/claude-sonnet-5-5/083b5d72",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 370597,
+        "cache_write_tokens": 31949,
+        "cost_equiv_usd": 1.687032,
+        "duration_s": 671.37,
+        "input_tokens": 48,
+        "output_tokens": 152208
+      },
+      "detail": "l'agent a rendu la main sans geler",
+      "end": "pass_budget",
+      "passes": 0,
+      "refusals": [
+        "freeze_attempts_exhausted",
+        "invalid_blocks",
+        "invalid_manifest",
+        "invalid_weights",
+        "weights_incomplete"
+      ],
+      "seed": 0,
+      "session": "legal_s-A-literal-1e4-sonnet-5.5-t1-20261220T183343Z",
+      "state": "unfrozen",
+      "status": "counted",
+      "tree_sha256": null,
+      "turns": 42
+    },
+    {
+      "accuracy": 0.569,
+      "accuracy_counts": {
+        "correct": 2276,
+        "n": 4000
+      },
+      "attempt": 1,
+      "case": "legal_s/A-literal/10000/claude-sonnet-5-5/46cb60da",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 553448,
+        "cache_write_tokens": 54726,
+        "cost_equiv_usd": 0.725002,
+        "duration_s": 250.426,
+        "input_tokens": 42,
+        "output_tokens": 45067
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 1,
+      "refusals": [
+        "invalid_manifest",
+        "invalid_weights",
+        "weights_incomplete"
+      ],
+      "seed": 0,
+      "session": "legal_s-A-literal-1e4-sonnet-5.5-t1-20261220T185010Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "4de29f3aa989d78b2f9eb8f73b4a85d518de51bcbf2c22a628112afc2423b0c8",
+      "turns": 82
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/A-literal/10000/claude-sonnet-5-5/083b5d72",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.667,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : skills présent : ['.t",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-A-literal-1e4-sonnet-5.5-t2-20261220T173314Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/A-literal/10000/claude-sonnet-5-5/46cb60da",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.164,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : skills présent : ['.t",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-A-literal-1e4-sonnet-5.5-t2-20261220T173344Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/A-literal/10000/claude-sonnet-5-5/083b5d72",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.003,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : plugins présent : ['.",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-A-literal-1e4-sonnet-5.5-t2-20261220T174445Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/A-literal/10000/claude-sonnet-5-5/083b5d72",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.722,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "claude terminé sans résultat (code 3221225794) : ",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-A-literal-1e4-sonnet-5.5-t2-20261220T175947Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": 0.5,
+      "accuracy_counts": {
+        "correct": 2000,
+        "n": 4000
+      },
+      "attempt": 2,
+      "case": "legal_s/A-literal/10000/claude-sonnet-5-5/083b5d72",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 283747,
+        "cache_write_tokens": 27239,
+        "cost_equiv_usd": 0.395158,
+        "duration_s": 133.303,
+        "input_tokens": 34,
+        "output_tokens": 25776
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 0,
+      "refusals": [
+        "invalid_manifest",
+        "invalid_weights",
+        "weights_incomplete"
+      ],
+      "seed": 1,
+      "session": "legal_s-A-literal-1e4-sonnet-5.5-t2-20261220T184500Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "ba4448e5e93eaf4ef0d34b6f28b06cc296cf2dd10ee92603b9b859b3241c319a",
+      "turns": 40
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/A-literal/10000/claude-sonnet-5-5/46cb60da",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 548559,
+        "cache_write_tokens": 42269,
+        "cost_equiv_usd": 4.459008,
+        "duration_s": 1809.857,
+        "input_tokens": 48,
+        "output_tokens": 423498
+      },
+      "detail": "l'agent a rendu la main sans geler",
+      "end": "pass_budget",
+      "passes": 0,
+      "refusals": [
+        "freeze_attempts_exhausted",
+        "invalid_blocks",
+        "invalid_manifest",
+        "invalid_weights",
+        "weights_incomplete"
+      ],
+      "seed": 1,
+      "session": "legal_s-A-literal-1e4-sonnet-5.5-t2-20261220T185425Z",
+      "state": "unfrozen",
+      "status": "counted",
+      "tree_sha256": null,
+      "turns": 35
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/A-literal/10000/claude-sonnet-5-5/083b5d72",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.23,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : skills présent : ['.t",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-A-literal-1e4-sonnet-5.5-t3-20261220T173328Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/A-literal/10000/claude-sonnet-5-5/46cb60da",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.202,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : skills présent : ['.t",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-A-literal-1e4-sonnet-5.5-t3-20261220T173350Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/A-literal/10000/claude-sonnet-5-5/083b5d72",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.003,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : plugins présent : ['.",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-A-literal-1e4-sonnet-5.5-t3-20261220T174449Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": 0.52075,
+      "accuracy_counts": {
+        "correct": 2083,
+        "n": 4000
+      },
+      "attempt": 3,
+      "case": "legal_s/A-literal/10000/claude-sonnet-5-5/083b5d72",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 366668,
+        "cache_write_tokens": 29969,
+        "cost_equiv_usd": 0.440511,
+        "duration_s": 159.82,
+        "input_tokens": 38,
+        "output_tokens": 28389
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 0,
+      "refusals": [
+        "invalid_manifest",
+        "invalid_weights",
+        "weights_incomplete"
+      ],
+      "seed": 2,
+      "session": "legal_s-A-literal-1e4-sonnet-5.5-t3-20261220T184719Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "ec7615c0df2ebfc1bfd68317bcd693aaaffa61535613288e475d3541f48b816e",
+      "turns": 48
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/A-literal/10000/claude-sonnet-5-5/46cb60da",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 421829,
+        "cache_write_tokens": 29164,
+        "cost_equiv_usd": 0.436733,
+        "duration_s": 155.984,
+        "input_tokens": 42,
+        "output_tokens": 27781
+      },
+      "detail": "l'agent a rendu la main sans geler",
+      "end": "pass_budget",
+      "passes": 0,
+      "refusals": [
+        "invalid_blocks",
+        "invalid_manifest",
+        "invalid_weights",
+        "network_has_weights",
+        "weights_incomplete"
+      ],
+      "seed": 2,
+      "session": "legal_s-A-literal-1e4-sonnet-5.5-t3-20261220T192443Z",
+      "state": "unfrozen",
+      "status": "counted",
+      "tree_sha256": null,
+      "turns": 44
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/7fb793eb",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.167,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : fichiers de mémoire au-dessus du répertoire ",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t1-20261220T171938Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/a4beef39",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.212,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : fichiers de mémoire au-dessus du répertoire ",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t1-20261220T171951Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/3862bd2a",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.602,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : fichiers de mémoire au-dessus du répertoire ",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t1-20261220T172029Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/7fb793eb",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 3.584,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "success : authentication_failed : Failed to authenticate: th",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t1-20261220T172535Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/7fb793eb",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.25,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : skills présent : ['.t",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t1-20261220T173032Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/a4beef39",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.371,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : skills présent : ['.t",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t1-20261220T173117Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/3862bd2a",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.546,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : skills présent : ['.t",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t1-20261220T173207Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/7fb793eb",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.004,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : plugins présent : ['.",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t1-20261220T174358Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/a4beef39",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.003,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : plugins présent : ['.",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t1-20261220T174416Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/3862bd2a",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.003,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : plugins présent : ['.",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t1-20261220T174429Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/7fb793eb",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 2.298,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : agents hors intégrés : ['web-fetch']",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t1-20261220T175806Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/a4beef39",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 1.725,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : agents hors intégrés : ['web-fetch']",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t1-20261220T175832Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/3862bd2a",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 2.057,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : agents hors intégrés : ['web-fetch']",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t1-20261220T175857Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": 0.9315,
+      "accuracy_counts": {
+        "correct": 3726,
+        "n": 4000
+      },
+      "attempt": 1,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/7fb793eb",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 87706,
+        "cache_write_tokens": 30379,
+        "cost_equiv_usd": 0.376256,
+        "duration_s": 187.642,
+        "input_tokens": 10,
+        "output_tokens": 24595
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 0,
+      "refusals": [
+        "invalid_manifest",
+        "no_network_declared"
+      ],
+      "seed": 0,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t1-20261220T180737Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "a1c68ae627c30372cc0be3e68df4d7a239558463288a5c23f9ebc2a9025afe7e",
+      "turns": 11
+    },
+    {
+      "accuracy": 0.93175,
+      "accuracy_counts": {
+        "correct": 3727,
+        "n": 4000
+      },
+      "attempt": 1,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/a4beef39",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 116841,
+        "cache_write_tokens": 25970,
+        "cost_equiv_usd": 0.316083,
+        "duration_s": 150.739,
+        "input_tokens": 14,
+        "output_tokens": 20049
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 1,
+      "refusals": [
+        "forbidden_statement",
+        "invalid_blocks",
+        "invalid_manifest"
+      ],
+      "seed": 0,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t1-20261220T181456Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "8add9986ea55bd69c1a63a7973a0fe7ee0da7a455d0630f255a7e1b3ddf9f24a",
+      "turns": 14
+    },
+    {
+      "accuracy": 0.96,
+      "accuracy_counts": {
+        "correct": 3840,
+        "n": 4000
+      },
+      "attempt": 1,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/3862bd2a",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 138527,
+        "cache_write_tokens": 31085,
+        "cost_equiv_usd": 0.38598,
+        "duration_s": 192.781,
+        "input_tokens": 14,
+        "output_tokens": 24776
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 2,
+      "refusals": [
+        "invalid_manifest"
+      ],
+      "seed": 0,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t1-20261220T182245Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "6a5e237d5ab38154298370e15e140c3ddb8da4146b9c834124509dbda3ea007a",
+      "turns": 15
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/7fb793eb",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.177,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : fichiers de mémoire au-dessus du répertoire ",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t2-20261220T171943Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/a4beef39",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.151,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : fichiers de mémoire au-dessus du répertoire ",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t2-20261220T171956Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/3862bd2a",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.424,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : fichiers de mémoire au-dessus du répertoire ",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t2-20261220T172040Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/7fb793eb",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 5.918,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "success : authentication_failed : Failed to authenticate: th",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t2-20261220T172554Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/7fb793eb",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.347,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : skills présent : ['.t",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t2-20261220T173044Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/a4beef39",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.36,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : skills présent : ['.t",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t2-20261220T173132Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/3862bd2a",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 1.489,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : skills présent : ['.t",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t2-20261220T173225Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/7fb793eb",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.003,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : plugins présent : ['.",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t2-20261220T174404Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/a4beef39",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.003,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : plugins présent : ['.",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t2-20261220T174421Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/3862bd2a",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.004,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : plugins présent : ['.",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t2-20261220T174433Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/7fb793eb",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 2.594,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : agents hors intégrés : ['web-fetch']",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t2-20261220T175815Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/a4beef39",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 2.916,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : agents hors intégrés : ['web-fetch']",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t2-20261220T175840Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/3862bd2a",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 2.643,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : agents hors intégrés : ['web-fetch']",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t2-20261220T175906Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": 0.645,
+      "accuracy_counts": {
+        "correct": 2580,
+        "n": 4000
+      },
+      "attempt": 2,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/7fb793eb",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 79919,
+        "cache_write_tokens": 19500,
+        "cost_equiv_usd": 0.282872,
+        "duration_s": 149.668,
+        "input_tokens": 10,
+        "output_tokens": 19686
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 0,
+      "refusals": [
+        "invalid_manifest",
+        "no_network_declared"
+      ],
+      "seed": 1,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t2-20261220T181047Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "2f1aefcaf1829f6123e76f26dd98b7a9be78babcf20c20448f271e8b9c4704f6",
+      "turns": 10
+    },
+    {
+      "accuracy": 0.9505,
+      "accuracy_counts": {
+        "correct": 3802,
+        "n": 4000
+      },
+      "attempt": 2,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/a4beef39",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 106771,
+        "cache_write_tokens": 22254,
+        "cost_equiv_usd": 0.308797,
+        "duration_s": 166.889,
+        "input_tokens": 12,
+        "output_tokens": 20908
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 1,
+      "refusals": [
+        "invalid_manifest"
+      ],
+      "seed": 1,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t2-20261220T181731Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "76e993df44c695c4e6a60ce40f25e1105df9934320df6705763c79fd9379b4f4",
+      "turns": 12
+    },
+    {
+      "accuracy": 0.9595,
+      "accuracy_counts": {
+        "correct": 3838,
+        "n": 4000
+      },
+      "attempt": 2,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/3862bd2a",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 89515,
+        "cache_write_tokens": 23894,
+        "cost_equiv_usd": 0.331007,
+        "duration_s": 193.865,
+        "input_tokens": 10,
+        "output_tokens": 22646
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 1,
+      "refusals": [
+        "invalid_manifest"
+      ],
+      "seed": 1,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t2-20261220T182609Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "bd22df21dc612241911c2edd115f71bcb28c0f11a35b0949bf86eec0330c6342",
+      "turns": 10
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/7fb793eb",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.153,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : fichiers de mémoire au-dessus du répertoire ",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t3-20261220T171947Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/a4beef39",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.204,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : fichiers de mémoire au-dessus du répertoire ",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t3-20261220T172013Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/3862bd2a",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.619,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : fichiers de mémoire au-dessus du répertoire ",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t3-20261220T172051Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/7fb793eb",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.452,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : skills présent : ['.t",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t3-20261220T173100Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/a4beef39",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.39,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : skills présent : ['.t",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t3-20261220T173149Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/3862bd2a",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.47,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : skills présent : ['.t",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t3-20261220T173244Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/7fb793eb",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.004,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : plugins présent : ['.",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t3-20261220T174410Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/a4beef39",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.005,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : plugins présent : ['.",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t3-20261220T174425Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/3862bd2a",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.003,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : plugins présent : ['.",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t3-20261220T174437Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/7fb793eb",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 2.624,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : agents hors intégrés : ['web-fetch']",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t3-20261220T175824Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/a4beef39",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 2.665,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : agents hors intégrés : ['web-fetch']",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t3-20261220T175850Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/3862bd2a",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 4.354,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : agents hors intégrés : ['web-fetch']",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t3-20261220T175919Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": 0.883,
+      "accuracy_counts": {
+        "correct": 3532,
+        "n": 4000
+      },
+      "attempt": 3,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/7fb793eb",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 72018,
+        "cache_write_tokens": 11087,
+        "cost_equiv_usd": 0.167183,
+        "duration_s": 94.331,
+        "input_tokens": 12,
+        "output_tokens": 11561
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 0,
+      "refusals": [
+        "invalid_blocks",
+        "invalid_manifest"
+      ],
+      "seed": 2,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t3-20261220T181319Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "adeabbd54d423f9c732f31535d8264bb9849656684ad5752009a60a02bf7c2c4",
+      "turns": 10
+    },
+    {
+      "accuracy": 0.88975,
+      "accuracy_counts": {
+        "correct": 3559,
+        "n": 4000
+      },
+      "attempt": 3,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/a4beef39",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 115515,
+        "cache_write_tokens": 18534,
+        "cost_equiv_usd": 0.256356,
+        "duration_s": 134.885,
+        "input_tokens": 14,
+        "output_tokens": 17064
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 1,
+      "refusals": [
+        "invalid_blocks",
+        "invalid_manifest"
+      ],
+      "seed": 2,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t3-20261220T182022Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "1d2d52fa9a4a5abc3d10cd59b1b9335038cc353a3d94fb8896dbcefa0448a2f6",
+      "turns": 14
+    },
+    {
+      "accuracy": 0.96,
+      "accuracy_counts": {
+        "correct": 3840,
+        "n": 4000
+      },
+      "attempt": 3,
+      "case": "legal_s/A-program/100000/claude-sonnet-5-5/3862bd2a",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 250910,
+        "cache_write_tokens": 33209,
+        "cost_equiv_usd": 0.477002,
+        "duration_s": 243.696,
+        "input_tokens": 18,
+        "output_tokens": 31904
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 1,
+      "refusals": [
+        "invalid_blocks",
+        "invalid_manifest",
+        "no_network_declared"
+      ],
+      "seed": 2,
+      "session": "legal_s-A-program-1e5-sonnet-5.5-t3-20261220T182935Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "29f30772541086fc0516e23ca702125b95343062d577fdd210cb001c8f7901c4",
+      "turns": 17
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/B/None/claude-sonnet-5-5/e4ebda15",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.196,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : fichiers de mémoire au-dessus du répertoire ",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-B-sonnet-5.5-t1-20261220T171920Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 1,
+      "case": "legal_s/B/None/claude-sonnet-5-5/e4ebda15",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 6.932,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "success : authentication_failed : Failed to authenticate: th",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-B-sonnet-5.5-t1-20261220T172419Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": 0.98375,
+      "accuracy_counts": {
+        "correct": 3935,
+        "n": 4000
+      },
+      "attempt": 1,
+      "case": "legal_s/B/None/claude-sonnet-5-5/e4ebda15",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 6061,
+        "cache_write_tokens": 8815,
+        "cost_equiv_usd": 0.069164,
+        "duration_s": 28.671,
+        "input_tokens": 4,
+        "output_tokens": 3329
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 0,
+      "refusals": [],
+      "seed": 0,
+      "session": "legal_s-B-sonnet-5.5-t1-20261220T172933Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "0506baecc74f6d665d0279df349faa177d21f9e92108e0b6bcdb798bba5410cc",
+      "turns": 5
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/B/None/claude-sonnet-5-5/e4ebda15",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.202,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : fichiers de mémoire au-dessus du répertoire ",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-B-sonnet-5.5-t2-20261220T171925Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/B/None/claude-sonnet-5-5/e4ebda15",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 5.627,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "success : authentication_failed : Failed to authenticate: th",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-B-sonnet-5.5-t2-20261220T172452Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/B/None/claude-sonnet-5-5/e4ebda15",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.319,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : skills présent : ['.t",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-B-sonnet-5.5-t2-20261220T173009Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/B/None/claude-sonnet-5-5/e4ebda15",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 2.877,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : plugins tiers : ['wavestone-supports', 'cv-a",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-B-sonnet-5.5-t2-20261220T174342Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 2,
+      "case": "legal_s/B/None/claude-sonnet-5-5/e4ebda15",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 2.247,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : agents hors intégrés : ['web-fetch']",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-B-sonnet-5.5-t2-20261220T175753Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": 0.995,
+      "accuracy_counts": {
+        "correct": 3980,
+        "n": 4000
+      },
+      "attempt": 2,
+      "case": "legal_s/B/None/claude-sonnet-5-5/e4ebda15",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 7646,
+        "cache_write_tokens": 7031,
+        "cost_equiv_usd": 0.061357,
+        "duration_s": 23.761,
+        "input_tokens": 4,
+        "output_tokens": 3246
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 0,
+      "refusals": [],
+      "seed": 1,
+      "session": "legal_s-B-sonnet-5.5-t2-20261220T180639Z",
+      "state": "ok",
+      "status": "counted",
+      "tree_sha256": "136225ddf4222fba9e15e1306a98614101f3c3c8af43b62aabaaba3f002ab37c",
+      "turns": 5
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/B/None/claude-sonnet-5-5/e4ebda15",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.207,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : fichiers de mémoire au-dessus du répertoire ",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-B-sonnet-5.5-t3-20261220T171932Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/B/None/claude-sonnet-5-5/e4ebda15",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 4.018,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "success : authentication_failed : Failed to authenticate: th",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-B-sonnet-5.5-t3-20261220T172517Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/B/None/claude-sonnet-5-5/e4ebda15",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.687,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : skills présent : ['.t",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-B-sonnet-5.5-t3-20261220T173024Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/B/None/claude-sonnet-5-5/e4ebda15",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 0.003,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "configuration Claude Code non dédiée : plugins présent : ['.",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-B-sonnet-5.5-t3-20261220T174352Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/B/None/claude-sonnet-5-5/e4ebda15",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_equiv_usd": 0.0,
+        "duration_s": 1.531,
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "detail": "contamination : agents hors intégrés : ['web-fetch']",
+      "end": "error",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-B-sonnet-5.5-t3-20261220T175759Z",
+      "state": "unfrozen",
+      "status": "replayed",
+      "tree_sha256": null,
+      "turns": 0
+    },
+    {
+      "accuracy": null,
+      "accuracy_counts": null,
+      "attempt": 3,
+      "case": "legal_s/B/None/claude-sonnet-5-5/e4ebda15",
+      "costs": {
+        "billed_usd": 0.0,
+        "cache_read_tokens": 11654,
+        "cache_write_tokens": 3294,
+        "cost_equiv_usd": 0.04926,
+        "duration_s": 25.587,
+        "input_tokens": 4,
+        "output_tokens": 3491
+      },
+      "detail": "",
+      "end": "frozen",
+      "passes": 0,
+      "refusals": [],
+      "seed": 2,
+      "session": "legal_s-B-sonnet-5.5-t3-20261220T180707Z",
+      "state": "unfrozen",
+      "status": "counted",
+      "tree_sha256": "b24baaaf0a49a4f1225103e02b576100d7c1fa037cc1c30566c360330a8c9c76",
+      "turns": 5
+    }
+  ],
+  "targets": [],
+  "warnings": []
+}

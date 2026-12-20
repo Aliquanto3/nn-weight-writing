@@ -1,6 +1,50 @@
 # Pistes envisagées
 
-Idées notées le 2026-11-05, avant tout cadrage. Ce document sert de matière à l'atelier `bmad-forge-idea` : rien n'est encore décidé.
+Idées notées le 2026-11-05, avant tout cadrage. Ce document sert de matière à l'atelier `bmad-forge-idea` : rien n'est encore décidé. Le lot 1 est livré (v0.1.0) ; la section suivante planifie la suite d'après la veille du 2026-12-20.
+
+## Plan du 2026-12-20 : pistes de la veille
+
+Source : [`veille-concurrence-2026-12-20.md`](veille-concurrence-2026-12-20.md), section « Pistes d'inspiration ». Plan validé par Anaël le 2026-12-20 et exécuté le même jour ; livré en v0.2.0 (bilan ci-dessous). Epic 4 du sprint status, une branche et une PR par piste. Les résultats gelés du lot 1 ne bougent pas : `nnww table --lot 1 --strict` doit redonner `docs/mesures/lot1.md` à l'identique après chaque fusion.
+
+**Faits vérifiés à la source le 2026-12-20** (ils fixent la comparabilité) :
+- Goworek et al. (§ 3.1) : **MNIST 28×28**, réseau 784 → 32 → 32 → 10 (~26,5 k paramètres), GPT-6 Astra, une seule réponse, sans outil ni image ; **49,6 %** en moyenne sur 3 essais (55,7 ; 47,2 ; 46,0), contre **82,0 %** pour la comparaison à l'image moyenne de chaque chiffre et 96,7 % pour le même réseau entraîné sur 60 000 images. Décompilation de Breakout (§ 2.1.1) : deux agents LLM traduisent les poids en Python sans rien exécuter ; équivalence vérifiée par l'accord sur 49 189 états (100 %).
+- weight-space-bench : Breakout, Seaquest, Asterix ; une réponse par essai, **aucune exécution (0 passe)**, OpenRouter, effort `high`, 64 k jetons de sortie ; réseau 600 → 32 → 32 → 6 parti de zéro ; 3 essais × 1 000 épisodes ; score normalisé (0 = réseau nul, 100 = PPO 500 M pas), médiane des trois jeux. Opus 5.5 48,5 pour 8,32 $, Sonnet 5.5 23,2 pour 2,28 $. Code MIT, **MinAtar sous GPL-3.0**.
+- Lot 1 : Sonnet a utilisé en moyenne 0,3 à 4 passes sur 20 ; facturé 1,73 $ sur 100 $.
+
+**Mécanisme commun** (piste 1) : chaque nouveau lot a son fichier `config/lots/lot-N.toml`, commité avant la première séance : tâches, méthodes, modèles, tentatives, budget de passes, plafond facturé, seuils de décision et prédictions scellées. `config/protocol.toml` (empreinte du lot 1) reste intact. Numéros : lot 2 = MNIST recadré ; lot 4 = compléments juridiques (pistes 3, 5, 6) ; lot 5 = MinAtar ; le lot 3 conditionnel est inchangé.
+
+| Story | Piste | Taille | Ce qu'elle livre | Fichiers touchés (principaux) | Facturé estimé | Équivalent API estimé |
+|---|---|---|---|---|---|---|
+| 4.1 | 1 — prédiction scellée | S | Champ `predicted_accuracy` obligatoire au gel, journalisé avant l'événement de gel (schéma de journal v2, v1 toujours lu) ; prédictions de l'expérimentateur par case dans `lot-N.toml` ; colonnes « prévu (agent) », « prévu (protocole) », « mesuré », écart dans `nnww table` | `session/tools.py`, `journal/schema.py`, `config.py`, `report/collect.py`, `report/table.py`, tests | 0 $ | 0 $ |
+| 4.2 | 2 — lot 2 recadré | M (fiche) | Spec du lot 2 amendée ; tâche MNIST au harnais (exemples non annotés montrés en images), architecture de Goworek ; lignes de base : image moyenne par chiffre et C en courbe (64 à 60 000) ; séances Sonnet × 3 : A-programme, A-littéral, B, plus une condition « à la Goworek » (0 passe, sans exemple) ; rapport partiel du lot 2 | `tasks/mnist/`, `datasets/mnist.py`, `baselines/centroid.py`, `session/prompt.py`, `methodes-et-lots.md`, `SPEC.md`, `sprint-status.yaml`, `config/lots/lot-2.toml`, tests | 0 $ (abonnement) | 10 à 20 $ |
+| 4.3 | 6 — budget de passes | S/M | Séances Sonnet sur S : A-programme 10⁵ et A-littéral 10⁴ à 0 et à un budget intermédiaire, 3 tentatives ; B à 0 passe ; les 20 passes du lot 1 servent de point haut sans être rejouées | `config/lots/lot-4.toml`, `session/service.py` (outil d'exécution absent à 0 passe), `docs/experiences/4-3-budget-passes.md` | 0 $ (12 $ en repli API) | ~12 $ |
+| 4.4 | 3 — décompilation | M (fiche) | Un agent Sonnet traduit en Python les poids des 4 réseaux A-programme 10⁵ du lot 1 sur S (Sonnet × 3, Fable), sans voir leur script ni leurs règles déclarées ; une commande à part mesure l'accord programme / réseau (seuil d'exactitude de la traduction : 99 %), puis l'accord programme / règles B et la correspondance avec les règles déclarées | `decompile/` (nouveau module), `cli.py`, `report/`, `docs/experiences/4-4-decompilation.md`, tests | 0 $ | 4 à 8 $ |
+| 4.5 | 4 — MinAtar | M (fiche, à risque : licence) | A : weight-space-bench tel quel, Sonnet et Opus ; B : politique en Python dans les mêmes conditions (une réponse, sans exécution, OpenRouter, effort `high`) ; score normalisé comparable au classement publié | hors du paquet Apache (voir décision 5), `config/lots/lot-5.toml`, `docs/experiences/4-5-minatar.md` | **~21 $** (plafond 27 $) | ~21 $ |
+| 4.6 | 5 — méthode E | M (fiche) | Affinage par gradient des réseaux A du lot 1 sur S, contre la même architecture partie de poids aléatoires, N = 64, 256, 1 024, 8 192, 5 graines ; moyenne et fiabilité (part des graines sous un seuil fixé d'avance) | `baselines/finetune.py`, `scripts/methode_e.py`, `cli.py`, `config/train.toml` (section E, sans toucher C), tests | 0 $ (local) | 0 $ |
+
+**Vagues** : V0 = 4.1 (le mécanisme `lot-N.toml` sert à tout le reste) ; V1 = 4.2 · 4.4 · 4.6 · 4.5 (fichiers disjoints) ; V2 = 4.3 (partage `session/service.py` avec 4.2). Chaque story suit dev-story → second-avis → reviewer ; 4.2, 4.4, 4.5 et 4.6 ont d'abord une fiche courte. Dans chaque branche, le commit du fichier de lot précède la première séance. Fin : rapport du lot 2 et des compléments, v0.2.0, tag annoté, release.
+
+**Total estimé** : ~21 $ facturés (piste 4 seule), 47 à 61 $ d'équivalent API ; plafond du projet : 200 $, dont 1,73 $ dépensés.
+
+### Bilan de l'epic 4 (2026-12-20, v0.2.0)
+
+| Story | Piste | Lot(s) | Résultat clé | Compte rendu |
+|---|---|---|---|---|
+| 4.1 | 1 | tous | Prédictions scellées de l'agent (au gel) et de l'expérimentateur (dans `lot-N.toml`), comparées à la mesure dans `nnww table` | — |
+| 4.2 | 2 | 2 | Réseaux écrits 36,6 à 41,1 % sur MNIST, sous le centroïde à 64 exemples (70,3 %) ; un seul essai sur neuf a regardé les images | `experiences/4-2-lot2-mnist.md` |
+| 4.3 | 6 | 4 | A-programme 82,0 → 92,4 → 96,0 % à 0, 2, 20 passes | `experiences/4-3-budget-passes.md` |
+| 4.4, 4.7 | 3 | 6, 8 | 0/4 décompilation exacte ; accord 91,7 % (avec description), 77,6 % (à l'aveugle) | `experiences/4-4-decompilation.md` |
+| 4.5 | 4 | 5 | MinAtar : A 15,5 / 44,0 ; B 48,6 / 104,5 (Sonnet / Opus) ; 23,58 $ | `experiences/4-5-minatar.md` |
+| 4.6 | 5 | 7, 9 | Départ écrit + 5 à 16 points sur l'aléatoire, mais l'affinage efface les réseaux écrits, à lr 0,01 comme à 0,001 | `experiences/4-6-methode-e.md` |
+
+Dépense de l'epic : 23,58 $ (MinAtar : 18,50 $ par l'API Anthropic, 5,07 $ par OpenRouter) ; les autres lots passent par l'abonnement Claude Code (0 $ facturé).
+
+**Pistes ouvertes par l'epic 4** :
+- **Affinage qui garde les poids écrits** : SGD au lieu d'Adam, ou affinage des dernières couches seulement, pour tester l'explication du lot 9 (Adam déplace chaque poids d'un pas de taille lr, même à gradient minuscule).
+- **MNIST avec images vues** : imposer un premier appel à `show_examples`, et donner quelques exemples étiquetés pour une comparaison loyale au centroïde.
+- **MinAtar** : plus d'essais par jeu pour séparer l'effet de la voie d'accès (OpenRouter 9,3 contre API Anthropic 15,5 pour Sonnet A) de la variance ; méthode B avec passes d'exécution.
+- **Étiquette de fin** : une séance A-littéral qui épuise ses tentatives de gel finit marquée `pass_budget` dans le journal, ce qui est trompeur (lot 4) ; à renommer.
+- **Calibrer le contrôle de recopie de pixels** sur le vrai MNIST avant `nnww publish 2`.
 
 ## Question de recherche
 

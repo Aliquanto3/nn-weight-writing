@@ -38,6 +38,9 @@ class RefusalCode(StrEnum):
     INVALID_BLOCKS = "invalid_blocks"
     TYPE_NOT_IN_VOCABULARY = "type_not_in_vocabulary"
     FREEZE_ATTEMPTS_EXHAUSTED = "freeze_attempts_exhausted"
+    # Prédiction au gel d'un lot à fichier (story 4-1).
+    PREDICTION_MISSING = "prediction_missing"
+    PREDICTION_INVALID = "prediction_invalid"
     # Séance close (gel ou fin).
     SESSION_CLOSED = "session_closed"
 
