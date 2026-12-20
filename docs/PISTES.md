@@ -4,7 +4,7 @@ Idées notées le 2026-11-05, avant tout cadrage. Ce document sert de matière �
 
 ## Plan du 2026-12-20 : pistes de la veille
 
-Source : [`veille-concurrence-2026-12-20.md`](veille-concurrence-2026-12-20.md), section « Pistes d'inspiration ». Plan proposé, **en attente de validation par Anaël** ; aucun code avant. Epic 4 du sprint status, une branche et une PR par piste. Les résultats gelés du lot 1 ne bougent pas : `nnww table --lot 1 --strict` doit redonner `docs/mesures/lot1.md` à l'identique après chaque fusion.
+Source : [`veille-concurrence-2026-12-20.md`](veille-concurrence-2026-12-20.md), section « Pistes d'inspiration ». Plan validé par Anaël le 2026-12-20 et exécuté le même jour ; livré en v0.2.0 (bilan ci-dessous). Epic 4 du sprint status, une branche et une PR par piste. Les résultats gelés du lot 1 ne bougent pas : `nnww table --lot 1 --strict` doit redonner `docs/mesures/lot1.md` à l'identique après chaque fusion.
 
 **Faits vérifiés à la source le 2026-12-20** (ils fixent la comparabilité) :
 - Goworek et al. (§ 3.1) : **MNIST 28×28**, réseau 784 → 32 → 32 → 10 (~26,5 k paramètres), GPT-6 Astra, une seule réponse, sans outil ni image ; **49,6 %** en moyenne sur 3 essais (55,7 ; 47,2 ; 46,0), contre **82,0 %** pour la comparaison à l'image moyenne de chaque chiffre et 96,7 % pour le même réseau entraîné sur 60 000 images. Décompilation de Breakout (§ 2.1.1) : deux agents LLM traduisent les poids en Python sans rien exécuter ; équivalence vérifiée par l'accord sur 49 189 états (100 %).
@@ -25,6 +25,26 @@ Source : [`veille-concurrence-2026-12-20.md`](veille-concurrence-2026-12-20.md),
 **Vagues** : V0 = 4.1 (le mécanisme `lot-N.toml` sert à tout le reste) ; V1 = 4.2 · 4.4 · 4.6 · 4.5 (fichiers disjoints) ; V2 = 4.3 (partage `session/service.py` avec 4.2). Chaque story suit dev-story → second-avis → reviewer ; 4.2, 4.4, 4.5 et 4.6 ont d'abord une fiche courte. Dans chaque branche, le commit du fichier de lot précède la première séance. Fin : rapport du lot 2 et des compléments, v0.2.0, tag annoté, release.
 
 **Total estimé** : ~21 $ facturés (piste 4 seule), 47 à 61 $ d'équivalent API ; plafond du projet : 200 $, dont 1,73 $ dépensés.
+
+### Bilan de l'epic 4 (2026-12-20, v0.2.0)
+
+| Story | Piste | Lot(s) | Résultat clé | Compte rendu |
+|---|---|---|---|---|
+| 4.1 | 1 | tous | Prédictions scellées de l'agent (au gel) et de l'expérimentateur (dans `lot-N.toml`), comparées à la mesure dans `nnww table` | — |
+| 4.2 | 2 | 2 | Réseaux écrits 36,6 à 41,1 % sur MNIST, sous le centroïde à 64 exemples (70,3 %) ; un seul essai sur neuf a regardé les images | `experiences/4-2-lot2-mnist.md` |
+| 4.3 | 6 | 4 | A-programme 82,0 → 92,4 → 96,0 % à 0, 2, 20 passes | `experiences/4-3-budget-passes.md` |
+| 4.4, 4.7 | 3 | 6, 8 | 0/4 décompilation exacte ; accord 91,7 % (avec description), 77,6 % (à l'aveugle) | `experiences/4-4-decompilation.md` |
+| 4.5 | 4 | 5 | MinAtar : A 15,5 / 44,0 ; B 48,6 / 104,5 (Sonnet / Opus) ; 23,58 $ | `experiences/4-5-minatar.md` |
+| 4.6 | 5 | 7, 9 | Départ écrit + 5 à 16 points sur l'aléatoire, mais l'affinage efface les réseaux écrits, à lr 0,01 comme à 0,001 | `experiences/4-6-methode-e.md` |
+
+Dépense de l'epic : 23,58 $ (MinAtar : 18,50 $ par l'API Anthropic, 5,07 $ par OpenRouter) ; les autres lots passent par l'abonnement Claude Code (0 $ facturé).
+
+**Pistes ouvertes par l'epic 4** :
+- **Affinage qui garde les poids écrits** : SGD au lieu d'Adam, ou affinage des dernières couches seulement, pour tester l'explication du lot 9 (Adam déplace chaque poids d'un pas de taille lr, même à gradient minuscule).
+- **MNIST avec images vues** : imposer un premier appel à `show_examples`, et donner quelques exemples étiquetés pour une comparaison loyale au centroïde.
+- **MinAtar** : plus d'essais par jeu pour séparer l'effet de la voie d'accès (OpenRouter 9,3 contre API Anthropic 15,5 pour Sonnet A) de la variance ; méthode B avec passes d'exécution.
+- **Étiquette de fin** : une séance A-littéral qui épuise ses tentatives de gel finit marquée `pass_budget` dans le journal, ce qui est trompeur (lot 4) ; à renommer.
+- **Calibrer le contrôle de recopie de pixels** sur le vrai MNIST avant `nnww publish 2`.
 
 ## Question de recherche
 

@@ -1,6 +1,6 @@
 [project]
 name = "nn-weight-writing"
-version = "0.1.0"
+version = "0.2.0"
 description = "Un LLM écrit tous les poids d'un réseau de neurones, sans entraînement, comparé aux règles en code, à l'entraînement standard, à l'édition de poids et au steering"
 readme = "README.md"
 authors = [{ name = "Anaël Yahi" }]
