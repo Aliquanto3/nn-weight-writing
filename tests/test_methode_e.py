@@ -212,3 +212,24 @@ def test_check_start_matches_the_lot_1_accuracy(legal_root, source, tmp_path, ca
     assert methode_e.main([*argv, "--table", str(bad)]) == 1
     assert "ÉCART" in capsys.readouterr().out
     assert sorted(p.name for p in source.parent.iterdir()) == before  # rien écrit à côté
+
+
+def test_lot_9_uses_its_config_and_refuses_another_rate(legal_root, source, tmp_path):
+    cells = ["Sonnet 5.5", "legal_s", "A-program 10^5", "1", "frozen", "1", "6", "98018"]
+    cells += ["3797/4000 (94.9 %)", "0.3", "163", "aucun", "x", f"`runs/1/{source.name}`"]
+    table = tmp_path / "table.md"
+    table.write_text("| " + " | ".join(cells) + " |\n", encoding="utf-8")
+    base = ["run", "--table", str(table), "--runs-from", str(source.parent),
+            "--root", str(legal_root), "--n", "64", "--seeds", "0"]  # fmt: skip
+    with pytest.raises(SystemExit):
+        methode_e.main([*base, "--lot", "9"])  # sans --config
+    config = tmp_path / "train.toml"
+    text = (Path(__file__).parents[1] / "config" / "train-lot9.toml").read_text("utf-8")
+    config.write_text(text.replace("epochs = 100", "epochs = 1"), encoding="utf-8")
+    assert methode_e.main([*base, "--lot", "9", "--config", str(config)]) == 0
+    rows = read_jsonl(legal_root / "runs" / "9" / "methode-e.jsonl")
+    assert {(r["lot"], r["learning_rate"], r["epochs"]) for r in rows} == {("9", 0.001, 1)}
+    other = tmp_path / "other.toml"
+    other.write_text(text.replace("0.001", "0.01"), encoding="utf-8")
+    with pytest.raises(SystemExit):
+        methode_e.main([*base, "--lot", "9", "--config", str(other)])
