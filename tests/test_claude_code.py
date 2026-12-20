@@ -48,7 +48,7 @@ def types_of(records: list[dict]) -> list[str]:
     return [r["type"] for r in records]
 
 
-def test_first_request_holds_only_system_prompt_and_task(session_env, monkeypatch):
+def test_first_request_holds_only_system_prompt_task_and_sync_off(session_env, monkeypatch):
     """Test de contamination (AD-14) : ce que reçoit `claude`, et rien d'autre."""
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-0123456789abcdef")
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-test-0123456789abcdef")
@@ -142,6 +142,15 @@ def test_contaminated_init_ends_in_error(session_env, monkeypatch):
     assert outcome.reason == "error"
     assert outcome.detail.startswith("contamination : outils hors catalogue : ['Bash']")
     assert "skills chargées : ['review']" in outcome.detail
+    records = read_journal(outcome.run_dir)
+    assert "freeze" not in [r.get("tool") for r in records]
+
+
+def test_missing_init_ends_in_error(session_env, monkeypatch):
+    scenario(monkeypatch, session_env.tmp, {"no_init": True, "turns": FREEZE_TURNS})
+    outcome = session_env.run(claude_model(), method="B")
+    assert outcome.reason == "error"
+    assert outcome.detail == "contamination : événement init absent avant le premier message"
     records = read_journal(outcome.run_dir)
     assert "freeze" not in [r.get("tool") for r in records]
 

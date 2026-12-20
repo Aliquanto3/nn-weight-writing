@@ -80,7 +80,8 @@ async def main() -> int:
             "model": option(argv, "--model"),
             **scenario.get("init", {}),
         }
-        emit(init)
+        if not scenario.get("no_init"):
+            emit(init)
         if scenario.get("hang_child"):
             # Petit-enfant qui hérite du tube de sortie : seul l'arbre entier tué libère la lecture.
             child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(3600)"])

@@ -143,14 +143,14 @@ def config_dir_problems(path: Path) -> list[str]:
             extra = sorted(
                 e.name
                 for e in skills.iterdir()
-                if e.name not in SYNCED_ENTRIES or e.is_symlink() or not e.is_dir()
+                if e.name not in SYNCED_ENTRIES or _linked(e) or not e.is_dir()
             )
             trash = skills / ".trash"
             if ".trash" not in extra and trash.is_dir():
                 extra += sorted(
                     f".trash/{e.name}"
                     for e in trash.iterdir()
-                    if e.is_symlink() or not e.is_dir() or not TRASH_ENTRY.fullmatch(e.name)
+                    if _linked(e) or not e.is_dir() or not TRASH_ENTRY.fullmatch(e.name)
                 )
             if extra:
                 problems.append(f"skills présent : {extra}")
@@ -166,6 +166,11 @@ def config_dir_problems(path: Path) -> list[str]:
     return problems
 
 
+def _linked(path: Path) -> bool:
+    """Lien symbolique ou jonction Windows : jamais admis dans la configuration dédiée."""
+    return path.is_symlink() or path.is_junction()
+
+
 def _plugin_problems(plugins: Path) -> list[str]:
     """`plugins/` n'est admis que sans plugin installé : cache des places de marché seulement."""
     if not plugins.exists():
@@ -176,8 +181,8 @@ def _plugin_problems(plugins: Path) -> list[str]:
         entry.name
         for entry in plugins.iterdir()
         if entry.name not in MARKETPLACE_ENTRIES
-        or (entry.name in PLUGIN_FILE_ENTRIES and (entry.is_symlink() or not entry.is_file()))
-        or (entry.name in PLUGIN_DIR_ENTRIES and (entry.is_symlink() or not entry.is_dir()))
+        or (entry.name in PLUGIN_FILE_ENTRIES and (_linked(entry) or not entry.is_file()))
+        or (entry.name in PLUGIN_DIR_ENTRIES and (_linked(entry) or not entry.is_dir()))
     )
     if extra:
         return [f"plugins présent : {extra}"]
@@ -345,6 +350,7 @@ class _Stream:
         self.result: dict | None = None
         self.api_errors: list[str] = []
         self.contamination: list[str] = []
+        self.init_seen = False
         self.timed_out = False
 
 
@@ -487,7 +493,11 @@ class ClaudeCodeDriver:
     ) -> None:
         kind = event.get("type")
         if kind == "system" and event.get("subtype") == "init":
+            stream.init_seen = True
             stream.contamination = init_problems(event, tool_names)
+        elif kind == "assistant" and not stream.init_seen and not stream.contamination:
+            # Sans `init`, plugins et skills chargés ne sont pas contrôlés : séance arrêtée.
+            stream.contamination = ["événement init absent avant le premier message"]
         elif kind == "assistant":
             message = event.get("message") or {}
             if event.get("error"):
