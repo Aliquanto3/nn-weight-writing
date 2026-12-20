@@ -116,3 +116,42 @@ Correspondance : 4.1 = piste 1 (prédiction scellée), 4.2 = piste 2 (lot 2 MNIS
 - 2026-12-20 20:07 · 4.2 · décision · contrôle Haiku de 2508ca1 : fenêtres à 2 niveaux non détectées, risque résiduel accepté (aucun code publié), calibration sur le vrai MNIST avant publication du lot 2 ; rebase sur main (4.7) délégué · 2508ca1
 - 2026-12-20 20:10 · 4.4/4.7 · dev · lot 8 : 0/4 exacte, 0 passe, accord 72,7 à 84,3 % ; compte rendu lots 6 et 8, PR d'expérience ouverte · —
 - 2026-12-20 20:21 · 4.3 · dev · en cours, plus bloquée depuis la fusion de la PR 40 (19:0x) : 14 séances gelées et 1 fin de budget sur 18, séance S-Alit-1e4-p2 t2 active · —
+- 2026-12-20 20:23 · 4.2 · fusion · PR 43 MERGED (rebasée sur 4.7, CI verte) · —
+- 2026-12-20 20:23 · 4.4/4.7 · fusion · PR 45 MERGED (résultats des lots 6 et 8) · —
+- 2026-12-20 20:24 · 4.2 · décision · lot-2.toml (4 cases × 3 essais, références de Goworek, prédictions) commité avant les séances et les témoins ; MNIST téléchargé depuis le miroir torchvision (sha256 vérifiés), cache hors dépôt · de1e596
+- 2026-12-20 20:24 · 4.2 · dev · 12 séances MNIST lancées · —
+- 2026-12-20 20:29 · 4.3 · dev · 18 séances finies, évaluées ; règle scellée satisfaite (A-prog 82,0 / 92,4 / 96,0) ; PR d'expérience ouverte · —
+- 2026-12-20 20:37 · 4.2 · dev · 12 séances finies (11 gelées) : A-prog 36,6 % (session), 41,1 % (sans exemples, 0 passe), B 54,7 %, A-lit 10,9 % ; centroïde 70,3 % (N=64) à 82,0 % (N=60 000) ; courbe C lancée · —
+- 2026-12-20 20:37 · 4.3 · fusion en attente · PR 47 (résultats du lot 4) ouverte · —
+- 2026-12-20 20:38 · 4.5 · dev · fourche Aliquanto3/weight-space-bench créée et clonée (amont épinglé 7f209ce) ; adaptateur B lancé (Opus, story à risque), sans appel payant · —
+- 2026-12-20 20:53 · 4.5 · dev · adaptateur B fini (Opus), 18 tests, sans appel payant ; coût estimé B ≈ 10,6 $ (pire cas 17,6 $) ; second avis lancé · 0eb2981 (fourche)
+- 2026-12-20 21:01 · 4.5 · second-avis · aucune évasion démontrée, clé API absente de l'enfant ; 3 medium (politique à mémoire, une erreur annule la tentative, défense en profondeur), 7 low ; review lancée (Opus) avec arbitrages · 0eb2981 (fourche)
+- 2026-12-20 21:21 · 4.2 · dev · lot 2 évalué, C 68,4 à 96,2 % ; hypothèse scellée confirmée ; PR d'expérience ouverte · —
+- 2026-12-20 21:24 · 4.5 · review · passe 1 : politique sans état, pas fautif = action du réseau nul de A, blocages ajoutés, limites CPU ; 28 tests ; passe 2 lancée · d9b315c (fourche)
+- 2026-12-20 21:25 · 4.3 · fusion · PR 47 fusionnée (CI verte sur les 3 OS) · MERGED
+- 2026-12-20 21:25 · 4.6 · dev · boucle E finie (320 entraînements) · —
+- 2026-12-20 21:26 · 4.2 · fusion · PR 50 fusionnée (résultats du lot 2, CI verte) · MERGED
+- 2026-12-20 21:26 · 4.6 · dev · résultats du lot 7 rédigés : hypothèse confirmée, mais l'affinage fait tomber A-programme de 93,1 à 62,6 % (N = 64) ; PR d'expérience ouverte · —
+- 2026-12-20 21:33 · 4.6 · fusion · PR 51 fusionnée (résultats du lot 7, CI verte) · MERGED
+- 2026-12-20 21:33 · 4.6 · décision · Anaël : lancer le lot 9 (méthode E à lr 0,001, seul changement) · —
+- 2026-12-20 21:33 · 4.6 · dev · lot 9 scellé (config/lots/lot-9.toml, prédictions) puis boucle lancée (320 entraînements, 0 $) ; second avis du script en parallèle · 6160d44
+- 2026-12-20 21:34 · 4.6 · second-avis · lot 9 : seul le taux change (vérifié), aucun chemin vers runs/7 ; 1 medium procédural (--config non lié au fichier scellé), 4 low ; mesures en cours non touchées, correction avec la PR de résultats · 6160d44
+- 2026-12-20 21:36 · 4.5 · review · passe 2 : 1 medium corrigé (repli tiré à chaque pas comme A), 30 tests ; durée d'une campagne B 5 à 15 min ; passe 3 lancée (budget par tentative porté à 10 000 s CPU) · 2966fe9 (fourche)
+- 2026-12-20 21:38 · 4.5 · review · passe 3 (dernière) : correctif juste, budget par tentative 10 000 s CPU ; 30 tests ; fourche poussée (feat/method-b) · 82185da (fourche)
+- 2026-12-20 21:38 · 4.5 · attente humaine · protocole du lot 5 scellé (plafond 27 $) ; feu vert de dépense OpenRouter demandé à Anaël · 59a78d8
+- 2026-12-20 21:39 · 4.5 · décision · Anaël : feu vert pour le lot 5 (≈ 21 $, arrêt à 27 $) · —
+- 2026-12-20 21:41 · 4.5 · dev · lot 5 lancé (A puis B, garde de coût avant chaque étape) · 82185da (fourche)
+- 2026-12-20 22:00 · 4.5 · blocked · crédit OpenRouter insuffisant (HTTP 402) après 12 réponses, 5,07 $ ; A Sonnet complet (9,3), A Opus 3/9, B 0/18 ; reprise sans repayer après recharge par Anaël · —
+- 2026-12-20 22:03 · 4.6 · dev · lot 9 fini : hypothèse principale rejetée (A-prog affiné 66,0 à 79,1 % à N ≤ 1 024), secondaire confirmée ; PR ouverte · —
+- 2026-12-20 22:09 · 4.5 · décision · Anaël : modèles Claude par l'API Anthropic en direct plutôt qu'OpenRouter ; les 36 réponses refaites par l'API Anthropic (lot homogène), les 12 réponses OpenRouter (5,07 $) gardées comme point de comparaison · —
+- 2026-12-20 22:09 · 4.5 · dev · fournisseur anthropic dans la fourche lancé (sans appel payant) · 82185da (fourche)
+- 2026-12-20 22:18 · 4.5 · dev · fournisseur anthropic fini, 42 tests, sans appel ; second avis lancé · 1103cc9 (fourche)
+- 2026-12-20 22:18 · 4.6 · fusion · PR 52 fusionnée (lot 9, CI verte) · MERGED
+- 2026-12-20 22:21 · 4.5 · second-avis · fournisseur anthropic : 1 high (relances d'une fin non transitoire, coûts perdus), 5 medium (repli 32 k, thinking explicite, coût des tentatives perdues, math-edit), aucune fuite de clé ; review lancée · 1103cc9 (fourche)
+- 2026-12-20 22:26 · 4.5 · review · passe 1 : 7 Important corrigés (dont erreur en flux relancée, tests isolés de la clé réelle), 51 tests ; passe 2 lancée · da19fdf (fourche)
+- 2026-12-20 22:31 · 4.5 · review · passe 2 : 1 medium corrigé (coupure réseau en flux relancée et chiffrée), 52 tests ; correctif de 4 lignes relu par l'orchestrateur, pas de passe 3 · 44ddc8f (fourche)
+- 2026-12-20 22:31 · 4.5 · dev · avenant 1 du lot 5 commité avant tout appel Anthropic ; lancement · 4ed0878
+- 2026-12-20 23:38 · 4.5 · dev · lot 5 fini : A Sonnet 15,5 / Opus 44,0 ; B Sonnet 48,6 / Opus 104,5 ; hypothèse confirmée ; 18,50 $ (Anthropic) + 5,07 $ (OpenRouter) ; PR ouverte · —
+- 2026-12-20 23:46 · 4.5 · fusion · PR 54 fusionnée (résultats du lot 5, CI verte) · MERGED
+- 2026-12-20 23:46 · epic-4 · fusion · PR 55 fusionnée (version 0.2.0, bilan README et PISTES.md, CI verte) · MERGED
+- 2026-12-20 23:46 · epic-4 · décision · epic 4 clos (7 stories done) ; v0.2.0 à publier · —
