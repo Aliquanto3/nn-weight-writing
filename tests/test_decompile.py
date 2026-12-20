@@ -382,6 +382,38 @@ def test_claude_code_session_run_refuses_source_without_decompile(tmp_path, sess
     assert not session_env.ledger.exists()
 
 
+def test_run_session_refuses_a_source_other_than_the_one_of_the_case(tmp_path, session_env):
+    from conftest import LOT9, LOT_MODELS
+
+    from nn_weight_writing.config import load_lot
+
+    source_dir = toy_source(tmp_path / "src")
+    case = (
+        '\n[[case]]\nid = "toy-dec"\ntask = "toy"\ndataset = "toy"\nmethod = "decompile"\n'
+        'model = "sonnet-5.5"\nattempts = 1\npredicted_accuracy = 50\nsource_run = "{}"\n'
+    )
+    lots = tmp_path / "lots"
+    write_lot_file(lots, LOT9 + case.format("autre-seance"))
+    lot = load_lot(9, lots, LOT_MODELS)
+    with pytest.raises(ValueError, match="attendue par la case toy-dec"):
+        session_env.run(
+            claude_model(),
+            "decompile",
+            size_target=None,
+            source_run=source_dir,
+            lot=9,
+            lot_config=lot,
+            case_id="toy-dec",
+        )
+    # Case B avec une source : refusée avant même la lecture de la case.
+    with pytest.raises(ValueError, match="interdit sinon"):
+        session_env.run(
+            claude_model(), "B", source_run=source_dir, lot=9, lot_config=lot, case_id="toy-B-p0"
+        )
+    assert not session_env.ledger.exists()
+    assert not (tmp_path / "runs").exists()
+
+
 # --- decompile-check ---------------------------------------------------------------------------
 
 FAITHFUL = 'def predict(raw):\n    return "fake" if ("A" in raw or "B" in raw) else "real"\n'

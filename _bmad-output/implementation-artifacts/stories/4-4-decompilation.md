@@ -54,3 +54,11 @@ Branche rebasée sur origin/main 473490c (1 commit, aucun perdu). Pas de CI de b
 - Nit · low · second avis (decompile.py:175) · corrigé · règles B indexées par nom de fichier : clé = chemin tel que passé (doublon refusé), `rules_sha256` écrit.
 - Nit · low · second avis (session/decompile.py:60) · corrigé · source au gel non valide ou sans manifeste : refus nommé (`invalid_freeze`, « pas un réseau ») dans `load_source` et dans `decompile-check`, avant toute lecture du réservé.
 - Revue propre : aucune fuite trouvée (manifeste réduit à `encoder` et `layers`, script générateur et journal source jamais chargés, table `encode` limitée aux exemples non annotés du paquet, aucun chemin dans la charge utile), passe sans score, log de passe journalisé dans `tool_call` ; A, B et lot 1 inchangés (catalogue de B partagé par `tool_family`). Complexité : 0 constat.
+
+### Passe 2 (2026-12-20, SHA revu e7d897c, CI verte)
+
+Branche à jour d'origin/main (aucun rebase nécessaire). Relecture limitée au correctif de la passe 1.
+
+- Les six correctifs tiennent : `literal_counts` compte exactement comme `check` (AD-19 inchangé), drapeau > 512 ; `--threshold` différent du seuil scellé refusé, `threshold_source` écrit ; `source_run` obligatoire pour `decompile`, interdit sinon, nom sans chemin, contrôlé par `_case_mismatch`, `run_session` et `decompile-check` ; `None` jamais un accord ; règles B par chemin avec `rules_sha256` ; source au gel non valide refusée avant le réservé.
+- Nit · low · reviewer (tests) · corrigé · refus de `run_session` sur une source autre que celle de la case non testé directement (la CLI refuse avant) : test `test_run_session_refuses_a_source_other_than_the_one_of_the_case`.
+- Nit · low · reviewer (evaluation/decompile.py) · rejeté · les clés de `rules_sha256` gardent le chemin tel que passé (absolu possible) : `decompile.json` reste sous `runs/`, ignoré par git. Complexité : 0 constat.
