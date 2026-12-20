@@ -350,6 +350,7 @@ def test_config_dir_directory_cache_neighbour_name_refused(tmp_path):
 
 def test_config_dir_synced_account_copies_admitted(tmp_path):
     (tmp_path / "skills" / "synced").mkdir(parents=True)
+    (tmp_path / "skills" / ".trash" / "123-abc" / "old-skill").mkdir(parents=True)
     (tmp_path / "plugins" / "synced").mkdir(parents=True)
     (tmp_path / "plugins" / "store").mkdir()
     assert config_dir_problems(tmp_path) == []

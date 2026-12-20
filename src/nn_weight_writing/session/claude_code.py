@@ -88,7 +88,9 @@ INSTALL_KEY = re.compile(r"install|enabl", re.I)
 # `skills/` : seul `synced` (copie des skills du compte claude.ai que Claude Code recrée à chaque
 # lancement, sans réglage `syncClaudeAiSkills: false`). Elle n'est pas chargée :
 # `--disable-slash-commands` vide `skills` dans l'événement `init`, contrôlé à chaque séance.
-SYNCED_ENTRIES = frozenset({"synced"})
+# `.trash` : corbeille où Claude Code (relevé en 2.1.353, le 2026-12-20) range les copies
+# synchronisées qu'il remplace ; jamais chargée, même garde par l'événement `init`.
+SYNCED_ENTRIES = frozenset({"synced", ".trash"})
 # Agents intégrés de Claude Code relevés dans l'événement `init` (1-8) ; inutilisables sans outil
 # `Agent`, mais tout autre agent viendrait de l'utilisateur ou d'un plugin.
 BUILTIN_AGENTS = frozenset({"claude", "Explore", "general-purpose", "Plan", "statusline-setup"})
