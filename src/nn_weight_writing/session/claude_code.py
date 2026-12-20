@@ -91,6 +91,8 @@ INSTALL_KEY = re.compile(r"install|enabl", re.I)
 # `.trash` : corbeille où Claude Code (relevé en 2.1.353, le 2026-12-20) range les copies
 # synchronisées qu'il remplace ; jamais chargée, même garde par l'événement `init`.
 SYNCED_ENTRIES = frozenset({"synced", ".trash"})
+# Nom des entrées de la corbeille : `<ms>-<pid>-<32 hex>-<suffixe>` (relevé le 2026-12-20).
+TRASH_ENTRY = re.compile(r"\d+-\d+-[0-9a-f]{32}-[A-Za-z0-9]+")
 # Agents intégrés de Claude Code relevés dans l'événement `init` (1-8) ; inutilisables sans outil
 # `Agent`, mais tout autre agent viendrait de l'utilisateur ou d'un plugin.
 BUILTIN_AGENTS = frozenset({"claude", "Explore", "general-purpose", "Plan", "statusline-setup"})
@@ -127,7 +129,18 @@ def config_dir_problems(path: Path) -> list[str]:
         if not skills.is_dir():
             problems.append("skills présent")
         else:
-            extra = sorted(e.name for e in skills.iterdir() if e.name not in SYNCED_ENTRIES)
+            extra = sorted(
+                e.name
+                for e in skills.iterdir()
+                if e.name not in SYNCED_ENTRIES or e.is_symlink() or not e.is_dir()
+            )
+            trash = skills / ".trash"
+            if ".trash" not in extra and trash.is_dir():
+                extra += sorted(
+                    f".trash/{e.name}"
+                    for e in trash.iterdir()
+                    if e.is_symlink() or not e.is_dir() or not TRASH_ENTRY.fullmatch(e.name)
+                )
             if extra:
                 problems.append(f"skills présent : {extra}")
     settings = path / "settings.json"

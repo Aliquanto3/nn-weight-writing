@@ -350,12 +350,41 @@ def test_config_dir_directory_cache_neighbour_name_refused(tmp_path):
 
 def test_config_dir_synced_account_copies_admitted(tmp_path):
     (tmp_path / "skills" / "synced").mkdir(parents=True)
-    (tmp_path / "skills" / ".trash" / "123-abc" / "old-skill").mkdir(parents=True)
     (tmp_path / "plugins" / "synced").mkdir(parents=True)
     (tmp_path / "plugins" / "store").mkdir()
     assert config_dir_problems(tmp_path) == []
     (tmp_path / "skills" / "perso").mkdir()
     assert config_dir_problems(tmp_path) == ["skills présent : ['perso']"]
+
+
+def test_config_dir_skills_trash_checked(tmp_path):
+    trash = tmp_path / "skills" / ".trash"
+    (trash / "1797787789786-29988-0fa15f657cda30212f7fbab0925225ce-gshHGm" / "s").mkdir(
+        parents=True
+    )
+    assert config_dir_problems(tmp_path) == []
+    (trash / "perso").mkdir()
+    assert config_dir_problems(tmp_path) == ["skills présent : ['.trash/perso']"]
+    (trash / "perso").rmdir()
+    (trash / "note.md").write_text("x", "utf-8")
+    assert config_dir_problems(tmp_path) == ["skills présent : ['.trash/note.md']"]
+
+
+def test_config_dir_skills_trash_as_file_refused(tmp_path):
+    (tmp_path / "skills").mkdir()
+    (tmp_path / "skills" / ".trash").write_text("x", "utf-8")
+    assert config_dir_problems(tmp_path) == ["skills présent : ['.trash']"]
+
+
+def test_config_dir_skills_trash_symlink_refused(tmp_path):
+    outside = tmp_path / "ailleurs"
+    outside.mkdir()
+    (tmp_path / "conf" / "skills").mkdir(parents=True)
+    try:
+        (tmp_path / "conf" / "skills" / ".trash").symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("liens symboliques indisponibles sur ce poste")
+    assert config_dir_problems(tmp_path / "conf") == ["skills présent : ['.trash']"]
 
 
 def test_config_dir_installed_plugin_refused(tmp_path):
