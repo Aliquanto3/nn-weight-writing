@@ -4,7 +4,7 @@ Faire écrire par un LLM tous les poids d'un réseau de neurones, sans entraîne
 
 ## État
 
-**Version publiée : [v0.1.0](https://github.com/Aliquanto3/nn-weight-writing/releases/tag/v0.1.0)** (2026-11-07), qui livre le **lot 1, reproduction critique**. Le harnais d'écriture de poids, les témoins, la collecte de données et le rapport sont terminés ; les lots 2 (images, jusqu'à MNIST) et 3 (tâches algorithmiques, transformer écrit) sont au stade de backlog (`_bmad-output/implementation-artifacts/sprint-status.yaml`). Sources dans [`docs/SOURCES.md`](docs/SOURCES.md), pistes dans [`docs/PISTES.md`](docs/PISTES.md).
+**Version publiée : [v0.2.0](https://github.com/Aliquanto3/nn-weight-writing/releases/tag/v0.2.0)** (2026-12-20), qui livre l'**epic 4, pistes de la veille** : prédictions scellées, MNIST dans les conditions de Goworek, budget de passes, décompilation, classement MinAtar et méthode E. Version précédente : [v0.1.0](https://github.com/Aliquanto3/nn-weight-writing/releases/tag/v0.1.0) (2026-11-07, lot 1, reproduction critique). Sources dans [`docs/SOURCES.md`](docs/SOURCES.md), pistes dans [`docs/PISTES.md`](docs/PISTES.md).
 
 ### Ce qui est livré
 
@@ -12,6 +12,16 @@ Faire écrire par un LLM tous les poids d'un réseau de neurones, sans entraîne
 - **Jeux de données** : S, une reconstruction du jeu de Nuss générée par `nnww datagen legal`, avec un réservé que l'agent ne lit jamais ; R, des vraies références de Judilibre et du Conseil d'État face à de fausses issues de 10 SLM.
 - **Témoins entraînés** (`nnww train`, `nnww retrain`) : architecture de référence (C) et encodeur de champs (F), avec courbe d'entraînement de 64 à 32 768 exemples.
 - **Mesure et publication** (`nnww evaluate`, `nnww table`, `nnww publish`) : tableaux du lot générés depuis les artefacts, archives contrôlées par sha256.
+
+### Résultats de l'epic 4 (v0.2.0)
+
+Chaque lot a son protocole et ses prédictions commités avant la première mesure (`config/lots/lot-N.toml`). Comptes rendus dans [`docs/experiences/`](docs/experiences/).
+
+- **MNIST (lot 2)** : les réseaux écrits par Sonnet font 36,6 à 41,1 %, sous l'image moyenne de chaque chiffre dès 64 exemples (70,3 %) et sous le même réseau entraîné (68,4 % à 64 exemples, 96,2 % à 60 000) ; les règles en Python font 54,7 %. Hypothèse scellée confirmée ; ordre de grandeur de Goworek retrouvé (49,6 %).
+- **Budget de passes (lot 4)** : sur S, A-programme passe de 82,0 % sans exécution à 92,4 % avec 2 passes et 96,0 % avec 20 ; l'essai-erreur compte.
+- **Décompilation (lots 6 et 8)** : aucun des 4 réseaux traduits en Python n'atteint 99 % d'accord avec le réseau ; l'accord moyen est de 91,7 % avec la description de la tâche, 77,6 % à l'aveugle.
+- **MinAtar (lot 5)** : sur weight-space-bench, les poids écrits font 15,5 (Sonnet) et 44,0 (Opus), proches du classement publié ; les politiques écrites en Python font 48,6 et **104,5**, au-dessus de PPO entraîné 500 M pas. Coût 23,58 $.
+- **Méthode E (lots 7 et 9)** : partir des poids écrits donne 5 à 16 points d'avance sur un départ aléatoire, mais l'affinage par gradient efface les bons réseaux écrits (A-programme : 93,1 % au départ, 62,6 à 79,1 % après affinage jusqu'à 1 024 exemples), même à taux d'apprentissage divisé par dix.
 
 ### Résultats du lot 1
 
