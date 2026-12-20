@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -272,6 +273,49 @@ def test_load_source_refuses_rules_and_ungated_runs(tmp_path):
         load_source(unfrozen, "toy", ENCODER)
 
 
+def test_load_source_refuses_an_invalid_freeze(tmp_path):
+    source_dir = toy_source(tmp_path / "src")
+    journal = source_dir / "journal.jsonl"
+    lines = journal.read_text("utf-8").splitlines()
+    lines = [x.replace('"valid": true', '"valid": false') if '"freeze"' in x else x for x in lines]
+    journal.write_text("\n".join(lines) + "\n", "utf-8")
+    with pytest.raises(SourceRunRefused, match="invalid_freeze"):
+        load_source(source_dir, "toy", ENCODER)
+
+
+def test_lot_case_source_run_is_required_for_decompile_only(tmp_path):
+    from conftest import LOT9, LOT_MODELS
+
+    from nn_weight_writing.config import load_lot
+
+    case = """
+[[case]]
+id = "toy-dec"
+task = "toy"
+dataset = "toy"
+method = "decompile"
+model = "sonnet-5.5"
+attempts = 1
+predicted_accuracy = 50
+"""
+    lots = tmp_path / "lots"
+    write_lot_file(lots, LOT9 + case + 'source_run = "toy-A-literal-x-t1-1"\n')
+    lot = load_lot(9, lots, LOT_MODELS)
+    assert lot.case("toy-dec").source_run == "toy-A-literal-x-t1-1"
+    assert lot.case("toy-B-p0").source_run is None
+    for extra, message in (
+        ("", "source_run doit être une chaîne"),
+        ('source_run = "runs/1/x"\n', "sans chemin"),
+        ('source_run = ".."\n', "sans chemin"),
+    ):
+        write_lot_file(lots, LOT9 + case + extra)
+        with pytest.raises(ValueError, match=message):
+            load_lot(9, lots, LOT_MODELS)
+    write_lot_file(lots, LOT9.replace("pass_budget = 0", 'pass_budget = 0\nsource_run = "x"'))
+    with pytest.raises(ValueError, match="réservé à la méthode decompile"):
+        load_lot(9, lots, LOT_MODELS)
+
+
 # --- CLI de séance -----------------------------------------------------------------------------
 
 
@@ -357,11 +401,13 @@ def heldout(tmp_path):
     return root
 
 
-def decompiled(tmp_path, program: str, name: str = "p") -> tuple[Path, Path]:
+def decompiled(
+    tmp_path, program: str, name: str = "p", case_id: str | None = None
+) -> tuple[Path, Path]:
     """(séance decompile gelée, réseau source) : la séance relie la source dans `open`."""
     source = write_session(tmp_path / "src", network=typed_network())
     lot = tmp_path / "runs" / name
-    session = write_session(lot, method="decompile", rules=program)
+    session = write_session(lot, method="decompile", rules=program, case_id=case_id)
     path = session / "journal.jsonl"
     lines = path.read_text("utf-8").splitlines()
     tree = json.loads([x for x in lines if '"type": "freeze"' in x][0])
@@ -428,16 +474,17 @@ def test_threshold_is_inclusive_and_validated(typed, heldout, tmp_path):
             check(session, source, heldout, threshold=bad)
 
 
-def test_agreement_with_each_b_rules_file_by_type(typed, heldout, tmp_path):
+def test_agreement_with_each_b_rules_file_by_type(typed, heldout, tmp_path, monkeypatch):
     session, source = decompiled(tmp_path, FAITHFUL)
-    b1 = tmp_path / "b1.py"
-    b2 = tmp_path / "b2.py"
-    broken = tmp_path / "b3.py"
+    monkeypatch.chdir(tmp_path)  # chemins relatifs, comme docs/rapport-lot1/b/…
+    b1, b2, broken = Path("b1.py"), Path("b2.py"), Path("b3.py")
     b1.write_text(ONLY_A, "utf-8")
     b2.write_text(CONSTANT, "utf-8")
     broken.write_text("def predict(raw):\n    return 1 / 0\n", "utf-8")
     record = check(session, source, heldout, rules=[b1, b2, broken])
     assert set(record["agreement_rules"]) == {"b1.py", "b2.py"}
+    assert record["rules_sha256"]["b1.py"] == hashlib.sha256(b1.read_bytes()).hexdigest()
+    assert set(record["rules_sha256"]) == {"b1.py", "b2.py", "b3.py"}
     assert record["agreement_rules"]["b1.py"]["agree"] == 4
     assert record["agreement_rules"]["b1.py"]["by_type"]["t02"] == {"agree": 0, "n": 2}
     assert record["agreement_rules"]["b2.py"]["agree"] == 2
@@ -488,13 +535,29 @@ def test_check_refuses_a_session_that_is_not_decompile(typed, heldout, tmp_path)
         decompile_check(plain, heldout, source_run=source, rules_files=[])
 
 
-def test_check_cli_reads_the_threshold_of_the_lot_file(typed, heldout, tmp_path, capsys):
-    session, source = decompiled(tmp_path, ONLY_A)
-    lots = tmp_path / "lots"
-    from conftest import LOT9
+LOT_DECOMPILE = """\
+[lot]
+id = 9
+title = "Lot de test"
+cap_usd = 15.0
 
-    write_lot_file(lots, LOT9.replace("min_gain_pp = 5.0", "decompile_exact_agreement = 0.6"), 9)
-    argv = [
+[thresholds]
+decompile_exact_agreement = 0.6
+
+[[case]]
+id = "typed-dec"
+task = "typed"
+dataset = "eval"
+method = "decompile"
+model = "sonnet-5.5"
+attempts = 1
+predicted_accuracy = 80.0
+source_run = "{source}"
+"""
+
+
+def check_argv(session, source, heldout, lots) -> list[str]:
+    return [
         "decompile-check",
         str(session),
         "--heldout-root",
@@ -506,17 +569,97 @@ def test_check_cli_reads_the_threshold_of_the_lot_file(typed, heldout, tmp_path,
         "--lots-dir",
         str(lots),
     ]
+
+
+def test_check_cli_uses_the_sealed_threshold_and_refuses_another(typed, heldout, tmp_path, capsys):
+    session, source = decompiled(tmp_path, ONLY_A, case_id="typed-dec")
+    lots = tmp_path / "lots"
+    write_lot_file(lots, LOT_DECOMPILE.format(source=source.name), 9)
+    argv = check_argv(session, source, heldout, lots)
     assert cli.main(argv) == 0
     assert capsys.readouterr().out.strip() == str(session / "decompile.json")
     record = json.loads((session / "decompile.json").read_text("utf-8"))
     assert record["threshold"] == 0.6 and record["exact"] is True
-    assert cli.main([*argv, "--threshold", "0.9"]) == 0
+    assert record["threshold_source"] == "lot-9.toml [thresholds].decompile_exact_agreement"
+    # Le seuil scellé ne se remplace pas ; la même valeur est admise.
+    assert cli.main([*argv, "--threshold", "0.9"]) == 2
+    assert "seuil scellé 0.6" in capsys.readouterr().err
+    assert json.loads((session / "decompile.json").read_text("utf-8"))["exact"] is True
+    assert cli.main([*argv, "--threshold", "0.6"]) == 0
     capsys.readouterr()
-    assert json.loads((session / "decompile.json").read_text("utf-8"))["exact"] is False
-    # Sans fichier de lot ni option : seuil par défaut à 0,99.
-    assert cli.main([*argv[:-4], "--lots-dir", str(tmp_path / "vide")]) == 0
+
+
+def test_check_cli_without_sealed_threshold(typed, heldout, tmp_path, capsys):
+    session, source = decompiled(tmp_path, ONLY_A)
+    argv = check_argv(session, source, heldout, tmp_path / "vide")
+    assert cli.main(argv) == 0
     capsys.readouterr()
-    assert json.loads((session / "decompile.json").read_text("utf-8"))["threshold"] == 0.99
+    record = json.loads((session / "decompile.json").read_text("utf-8"))
+    assert (record["threshold"], record["threshold_source"]) == (0.99, "default")
+    assert cli.main([*argv, "--threshold", "0.6"]) == 0
+    capsys.readouterr()
+    record = json.loads((session / "decompile.json").read_text("utf-8"))
+    assert (record["threshold"], record["threshold_source"], record["exact"]) == (
+        0.6,
+        "--threshold",
+        True,
+    )
+
+
+def test_check_cli_refuses_a_source_other_than_the_preregistered_one(
+    typed, heldout, tmp_path, capsys
+):
+    session, source = decompiled(tmp_path, ONLY_A, case_id="typed-dec")
+    lots = tmp_path / "lots"
+    write_lot_file(lots, LOT_DECOMPILE.format(source="autre-seance"), 9)
+    assert cli.main(check_argv(session, source, heldout, lots)) == 1
+    assert "pré-enregistrée par la case" in capsys.readouterr().err
+    assert not (session / "decompile.json").exists()
+    # Séance sans case alors que le lot a un fichier : refus.
+    plain, source2 = decompiled(tmp_path / "x", ONLY_A)
+    assert cli.main(check_argv(plain, source2, heldout, lots)) == 1
+    assert "sans case du lot 9" in capsys.readouterr().err
+
+
+def test_none_output_is_never_an_agreement(typed, heldout, tmp_path):
+    from nn_weight_writing.evaluation.decompile import agreement
+    from nn_weight_writing.evaluation.labels import read_labels
+
+    labels = read_labels(heldout / "typed" / "eval" / "labels.jsonl")
+    ids = list(labels)
+    nones = dict.fromkeys(ids)
+    assert agreement(nones, nones, labels)["agree"] == 0
+    half = {i: (None if k % 2 else "real") for k, i in enumerate(ids)}
+    assert agreement(half, half, labels)["agree"] == len(ids) - len(ids) // 2
+    session, source = decompiled(tmp_path, "def predict(raw):\n    return None\n")
+    record = check(session, source, heldout)
+    assert record["agreement_network"]["agree"] == 0
+
+
+def test_literal_payload_is_measured_and_flagged(typed, heldout, tmp_path):
+    session, source = decompiled(tmp_path, FAITHFUL)
+    record = check(session, source, heldout)
+    assert record["literal_payload_flag"] is False
+    assert record["literal_payload"]["string_bytes"] == len("fakeABreal")
+    # Sous AD-19 (500 nombres, 8 Kio de bytes), mais au-delà de 512 équivalents nombres.
+    heavy = "T = (" + ", ".join(["1.5"] * 500) + f")\nP = b'{'x' * 8000}'\n" + FAITHFUL
+    from nn_weight_writing import sandbox
+
+    assert sandbox.check(heavy, sandbox.Profile.B) == []
+    session2, source2 = decompiled(tmp_path / "h", heavy)
+    record2 = check(session2, source2, heldout)
+    assert record2["literal_payload"]["number_equivalent"] == 500 + 2000 + 0 + 3
+    assert record2["literal_payload_flag"] is True and record2["exact"] is True
+
+
+def test_check_refuses_a_source_whose_freeze_is_not_valid(typed, tmp_path):
+    session, source = decompiled(tmp_path, FAITHFUL)
+    journal = source / "journal.jsonl"
+    lines = journal.read_text("utf-8").splitlines()
+    lines = [x.replace('"valid": true', '"valid": false') if '"freeze"' in x else x for x in lines]
+    journal.write_text("\n".join(lines) + "\n", "utf-8")
+    with pytest.raises(EvaluationRefused, match="gel valide"):
+        decompile_check(session, tmp_path / "absent", source_run=source, rules_files=[])
 
 
 def test_check_cli_refusal_is_reported(typed, heldout, tmp_path, capsys):
@@ -537,3 +680,35 @@ def test_evaluation_package_does_not_import_torch():
     )
     done = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
+
+
+def test_cli_session_source_run_must_be_the_one_of_the_case(
+    tmp_path, monkeypatch, capsys, claude_cwd_root
+):
+    from conftest import LOT9
+
+    session_setup(tmp_path, monkeypatch, claude_cwd_root)
+    source_dir = toy_source(tmp_path / "src")
+    case = (
+        '\n[[case]]\nid = "toy-dec"\ntask = "toy"\ndataset = "toy"\nmethod = "decompile"\n'
+        'model = "sonnet-5.5"\nattempts = 1\npredicted_accuracy = 50\nsource_run = "{}"\n'
+    )
+    lots = tmp_path / "lots"
+    argv = session_args(
+        tmp_path, "--model", "sonnet-5.5", "--source-run", str(source_dir), "--case", "toy-dec"
+    )
+    argv[argv.index("--method") + 1] = "decompile"
+    argv[argv.index("--lot") + 1] = "9"
+    argv += ["--lots-dir", str(lots)]
+    write_lot_file(lots, LOT9 + case.format("autre-seance"))
+    assert cli.main(argv) == 2
+    assert "--source-run " + source_dir.name + " ≠ 'autre-seance'" in capsys.readouterr().err
+    assert not (tmp_path / "ledger.csv").exists()
+    write_lot_file(lots, LOT9 + case.format(source_dir.name))
+    code = 'def predict(raw):\n    return "ok"\n'
+    calls = [["submit_rules", {"code": code}], ["freeze", {"predicted_accuracy": 50}]]
+    scenario(monkeypatch, tmp_path, {"turns": [{"id": "m1", "usage": {}, "calls": calls}]})
+    assert cli.main(argv) == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["reason"] == "frozen"
+    assert read_journal(Path(summary["run_dir"]))[0]["case_id"] == "toy-dec"

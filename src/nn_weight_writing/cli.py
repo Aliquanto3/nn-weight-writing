@@ -72,19 +72,45 @@ def _evaluate(args: argparse.Namespace) -> int:
 
 def _decompile_check(args: argparse.Namespace) -> int:
     from nn_weight_writing.config import load_lot
-    from nn_weight_writing.evaluation.decompile import DEFAULT_EXACT_THRESHOLD, decompile_check
+    from nn_weight_writing.evaluation.decompile import (
+        DEFAULT_EXACT_THRESHOLD,
+        THRESHOLD_KEY,
+        decompile_check,
+    )
     from nn_weight_writing.evaluation.verify import EvaluationRefused
+    from nn_weight_writing.journal.reader import JournalError, find_last
 
-    threshold = args.threshold
-    if threshold is None:
-        threshold = DEFAULT_EXACT_THRESHOLD
-        try:
-            lot = load_lot(args.lot, Path(args.lots_dir) if args.lots_dir else None)
-        except (ValueError, OSError) as exc:
-            print(f"fichier de lot refusé : {exc}", file=sys.stderr)
+    try:
+        lot = load_lot(args.lot, Path(args.lots_dir) if args.lots_dir else None)
+    except (ValueError, OSError) as exc:
+        print(f"fichier de lot refusé : {exc}", file=sys.stderr)
+        return 2
+    # Seuil scellé par le fichier de lot : `--threshold` ne le remplace pas (revue 4-4).
+    threshold, source = DEFAULT_EXACT_THRESHOLD, "default"
+    sealed = None if lot is None else lot.thresholds.get(THRESHOLD_KEY)
+    if sealed is not None:
+        threshold, source = sealed, f"lot-{args.lot}.toml [thresholds].{THRESHOLD_KEY}"
+        if args.threshold is not None and args.threshold != sealed:
+            print(
+                f"--threshold {args.threshold} refusé : seuil scellé {sealed} ({source})",
+                file=sys.stderr,
+            )
             return 2
-        if lot is not None:
-            threshold = lot.thresholds.get("decompile_exact_agreement", threshold)
+    elif args.threshold is not None:
+        threshold, source = args.threshold, "--threshold"
+    # Source pré-enregistrée par la case de la séance (champ `source_run`).
+    expected = None
+    if lot is not None:
+        try:
+            opened = find_last(Path(args.session_dir) / "journal.jsonl", "open") or {}
+        except (JournalError, ValueError, OSError) as exc:
+            print(f"decompile-check refusé : journal illisible : {exc}", file=sys.stderr)
+            return 1
+        case = lot.case(opened.get("case_id")) if opened.get("case_id") else None
+        if case is None:
+            print(f"decompile-check refusé : séance sans case du lot {args.lot}", file=sys.stderr)
+            return 1
+        expected = case.source_run
     try:
         out = decompile_check(
             Path(args.session_dir),
@@ -93,6 +119,8 @@ def _decompile_check(args: argparse.Namespace) -> int:
             rules_files=[Path(p) for p in args.rules],
             dataset=args.dataset,
             threshold=threshold,
+            threshold_source=source,
+            expected_source=expected,
         )
     except (EvaluationRefused, ValueError, OSError) as exc:
         print(f"decompile-check refusé : {exc}", file=sys.stderr)
@@ -207,6 +235,10 @@ def _case_mismatch(args: argparse.Namespace, case) -> str | None:
             return f"{flag} {given} ≠ {expected!r} attendu par la case {case.id}"
     if not 1 <= args.attempt <= case.attempts:
         return f"--attempt {args.attempt} hors de 1..{case.attempts} (case {case.id})"
+    # 4-4 : la source d'une case decompile est pré-enregistrée (nom de dossier seul).
+    source = Path(args.source_run).name if args.source_run else None
+    if source != case.source_run:
+        return f"--source-run {source} ≠ {case.source_run!r} attendu par la case {case.id}"
     return None
 
 

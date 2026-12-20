@@ -144,6 +144,11 @@ def run_session(
         case = lot_config.case(case_id) if case_id else None
         if case is None:
             raise ValueError(f"case inconnue du lot {lot} : {case_id!r}")
+        given = None if source is None else source.run
+        if given != case.source_run:
+            raise ValueError(
+                f"source {given!r} ≠ {case.source_run!r} attendue par la case {case.id}"
+            )
     elif case_id is not None:
         raise ValueError(f"lot {lot} sans fichier : pas de case")
     lot_runs_dir = Path(runs_dir or RUNS_DIR) / str(lot)

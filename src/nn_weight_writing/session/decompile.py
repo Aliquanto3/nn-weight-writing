@@ -57,7 +57,11 @@ def _verified_freeze(source_run: Path) -> tuple[dict, dict]:
         raise SourceRunRefused(f"no_freeze_record : {exc}") from exc
     if opened is None or freeze is None:
         raise SourceRunRefused(f"no_freeze_record : {source_run.name} sans journal gelé")
-    files, frozen = freeze["files"], source_run / FROZEN_DIR
+    if freeze.get("valid") is not True:
+        raise SourceRunRefused(f"invalid_freeze : le gel de {source_run.name} n'est pas valide")
+    files, frozen = freeze.get("files"), source_run / FROZEN_DIR
+    if not isinstance(files, dict) or MANIFEST_NAME not in files:
+        raise SourceRunRefused(f"{source_run.name} : ce n'est pas un réseau (pas de manifeste)")
     present = {p.name for p in frozen.iterdir()} if frozen.is_dir() else set()
     if present != set(files):
         raise SourceRunRefused(
@@ -75,8 +79,6 @@ def load_source(source_run: Path, task: str, encoder: str) -> SourceNetwork:
     """Vérifie les empreintes du dossier gelé (comme `verify_frozen`), puis charge son réseau."""
     source_run = Path(source_run)
     opened, freeze = _verified_freeze(source_run)
-    if MANIFEST_NAME not in freeze["files"]:
-        raise SourceRunRefused(f"{source_run.name} : ce n'est pas un réseau (pas de manifeste)")
     if opened.get("task") != task:
         raise SourceRunRefused(f"réseau écrit pour {opened.get('task')!r}, séance de {task!r}")
     try:

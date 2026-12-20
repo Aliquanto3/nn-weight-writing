@@ -40,3 +40,17 @@ Montrer, réseau par réseau, si « le réseau est ce programme » : un agent tr
 ## Exécution (orchestrateur, après revue)
 
 `config/lots/lot-6.toml` complété (cases `decompile`, prédictions) et commité avant la première séance ; 4 séances Sonnet (0 $ facturé, 4 à 8 $ d'équivalent API) ; `docs/experiences/4-4-decompilation.md` : tableau par réseau (exactitude réseau, exactitude programme, accord, exacte oui/non, accord avec B, longueur du programme contre taille effective du réseau) et lecture des programmes.
+
+## Revue
+
+### Passe 1 (2026-12-20, SHA revu 24593d5, CI absente)
+
+Branche rebasée sur origin/main 473490c (1 commit, aucun perdu). Pas de CI de branche avant l'ouverture de la PR (CI sur `pull_request`) : suite complète jouée en local.
+
+- Important · medium · second avis (filter.py:257) · corrigé · AD-19 laisse passer 512 nombres + 8 Kio de bytes : `decompile-check` écrit `literal_payload` (nombres, octets de chaînes/bytes, équivalent nombres à 4 octets par nombre) et `literal_payload_flag` au-delà de 512 ; signalé, sans refus, AD-19 inchangé (`filter.literal_counts` compte comme `check`).
+- Important · medium · second avis (cli.py) · corrigé · `--threshold` remplaçait le seuil scellé : refusé (code 2) s'il diffère de `[thresholds].decompile_exact_agreement` ; `decompile.json` écrit `threshold_source`.
+- Important · medium · second avis (cli.py, run.py) · corrigé · source non pré-enregistrée : champ de case `source_run` (nom de dossier, sans chemin), obligatoire pour `decompile`, interdit sinon ; `nnww session` (`_case_mismatch`), `run_session` et `decompile-check` refusent une autre source ; `decompile-check` refuse aussi une séance sans case quand le lot a un fichier.
+- Nit · low · second avis (decompile.py:78) · corrigé · `None == None` comptait comme accord : une sortie `None` n'est jamais un accord (accord et matrice).
+- Nit · low · second avis (decompile.py:175) · corrigé · règles B indexées par nom de fichier : clé = chemin tel que passé (doublon refusé), `rules_sha256` écrit.
+- Nit · low · second avis (session/decompile.py:60) · corrigé · source au gel non valide ou sans manifeste : refus nommé (`invalid_freeze`, « pas un réseau ») dans `load_source` et dans `decompile-check`, avant toute lecture du réservé.
+- Revue propre : aucune fuite trouvée (manifeste réduit à `encoder` et `layers`, script générateur et journal source jamais chargés, table `encode` limitée aux exemples non annotés du paquet, aucun chemin dans la charge utile), passe sans score, log de passe journalisé dans `tool_call` ; A, B et lot 1 inchangés (catalogue de B partagé par `tool_family`). Complexité : 0 constat.

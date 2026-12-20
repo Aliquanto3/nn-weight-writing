@@ -9,7 +9,9 @@ réseau, accord programme / réseau, accord avec chaque règle B donnée, le tou
 
 from __future__ import annotations
 
+import hashlib
 import json
+import math
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -28,6 +30,7 @@ from nn_weight_writing.evaluation.verify import (
 )
 from nn_weight_writing.journal.reader import find_last
 from nn_weight_writing.network import io as netio
+from nn_weight_writing.sandbox.filter import MAX_NUMBERS, literal_counts
 from nn_weight_writing.tasks.io import Example, read_examples
 from nn_weight_writing.tasks.registry import TASKS
 
@@ -35,6 +38,23 @@ DECOMPILE_FILE = "decompile.json"
 SCHEMA_VERSION = 1
 # Valeur par défaut du seuil « traduction exacte » ; le lot la scelle (`[thresholds]`).
 DEFAULT_EXACT_THRESHOLD = 0.99
+THRESHOLD_KEY = "decompile_exact_agreement"
+# Charge littérale (story 4-4, revue) : un nombre vaut 4 octets (float32) de chaîne ou de bytes.
+# Au-delà de MAX_NUMBERS équivalents, le programme est signalé (recopie partielle possible des
+# poids sous AD-19) : drapeau à juger avant conclusion, sans refus.
+BYTES_PER_NUMBER = 4
+
+
+def literal_payload(code: str) -> dict:
+    """Charge littérale du programme, en équivalent nombres, et drapeau au-delà de 512."""
+    numbers, string_bytes = literal_counts(code)
+    equivalent = numbers + math.ceil(string_bytes / BYTES_PER_NUMBER)
+    return {
+        "numbers": numbers,
+        "string_bytes": string_bytes,
+        "number_equivalent": equivalent,
+        "limit": MAX_NUMBERS,
+    }
 
 
 def _check_session(session_dir: Path, source_dir: Path) -> tuple[dict, dict]:
@@ -48,7 +68,12 @@ def _check_session(session_dir: Path, source_dir: Path) -> tuple[dict, dict]:
     if not (session_dir / FROZEN_DIR / measures.RULES_FILE).is_file():
         raise EvaluationRefused(EvalRefusalCode.MISSING_FILE, "séance decompile sans rules.py")
     linked = opened.get("source_run")
-    _, _, tree, _ = verify_frozen(source_dir)
+    _, files, tree, valid = verify_frozen(source_dir)
+    if valid is not True or netio.MANIFEST_NAME not in files:
+        raise EvaluationRefused(
+            EvalRefusalCode.UNLOADABLE,
+            f"la source {Path(source_dir).name} n'est pas un réseau au gel valide",
+        )
     if not isinstance(linked, dict) or linked != {
         "session": Path(source_dir).name,
         "tree_sha256": tree,
@@ -75,15 +100,22 @@ def _run_rules(code: str, examples: list[Example], where: str) -> dict[str, obje
 def agreement(
     left: Mapping[str, object], right: Mapping[str, object], labels: Mapping[str, Label]
 ) -> dict:
-    """Accord de deux prédicteurs (même étiquette prédite), total et par type d'erreur."""
+    """Accord de deux prédicteurs (même étiquette prédite), total et par type d'erreur.
+
+    Une sortie `None` (programme ou réseau sans étiquette) n'est jamais un accord.
+    """
     by_type: dict[str, dict[str, int]] = {}
     for lid, label in labels.items():
         entry = by_type.setdefault(label.type_id, {"agree": 0, "n": 0})
         entry["n"] += 1
-        entry["agree"] += int(left.get(lid) == right.get(lid))
+        entry["agree"] += int(_same(left.get(lid), right.get(lid)))
     agree = sum(e["agree"] for e in by_type.values())
     n = sum(e["n"] for e in by_type.values())
     return {"agree": agree, "n": n, "rate": agree / n, "by_type": dict(sorted(by_type.items()))}
+
+
+def _same(left: object, right: object) -> bool:
+    return left is not None and left == right
 
 
 def _network_predictions(source_dir: Path, spec, examples: list[Example]) -> dict[str, object]:
@@ -111,9 +143,9 @@ def _matrix(labels, program, net, rules: dict[str, dict]) -> dict:
         row["n"] += 1
         row["program_correct"] += int(program[lid] == label.label)
         row["network_correct"] += int(net[lid] == label.label)
-        row["agree_network"] += int(program[lid] == net[lid])
+        row["agree_network"] += int(_same(program[lid], net[lid]))
         for name, predictions in rules.items():
-            row["agree_rules"][name] += int(program[lid] == predictions[lid])
+            row["agree_rules"][name] += int(_same(program[lid], predictions[lid]))
     return dict(sorted(table.items()))
 
 
@@ -125,11 +157,23 @@ def decompile_check(
     rules_files: list[Path],
     dataset: str | None = None,
     threshold: float = DEFAULT_EXACT_THRESHOLD,
+    threshold_source: str = "default",
+    expected_source: str | None = None,
 ) -> Path:
-    """Mesure une séance `decompile` gelée sur le jeu réservé ; écrit `decompile.json`."""
+    """Mesure une séance `decompile` gelée sur le jeu réservé ; écrit `decompile.json`.
+
+    `expected_source` : nom de dossier pré-enregistré par la case du lot (`source_run`) ; un
+    `source_run` d'un autre nom est refusé avant toute lecture du réservé. `rules_files` : clé =
+    chemin tel que passé, empreinte sha256 de chaque fichier écrite.
+    """
     session_dir, source_dir = Path(session_dir), Path(source_run)
     if not 0 < threshold <= 1:
         raise ValueError(f"seuil d'exactitude hors de ]0 ; 1] : {threshold!r}")
+    if expected_source is not None and source_dir.name != expected_source:
+        raise EvaluationRefused(
+            EvalRefusalCode.FINGERPRINT_MISMATCH,
+            f"source {source_dir.name} ≠ {expected_source} pré-enregistrée par la case",
+        )
     opened, source_freeze = _check_session(session_dir, source_dir)  # avant tout le réservé
     task = run_task(session_dir)
     if task not in TASKS or run_task(source_dir) != task:
@@ -146,6 +190,7 @@ def decompile_check(
     check_alignment(examples, labels)
     held = identity["held_out_types"]
     code = (session_dir / FROZEN_DIR / measures.RULES_FILE).read_text(encoding="utf-8")
+    payload = literal_payload(code)
     record: dict = {
         "schema_version": SCHEMA_VERSION,
         "run": session_dir.name,
@@ -157,6 +202,9 @@ def decompile_check(
             "labels_sha256": identity["labels_sha256"],
         },
         "threshold": threshold,
+        "threshold_source": threshold_source,
+        "literal_payload": payload,
+        "literal_payload_flag": payload["number_equivalent"] > MAX_NUMBERS,
         "size": {
             "program_bytes": len(code.encode("utf-8")),
             "network_params": source_freeze.get("size_nominal"),
@@ -172,11 +220,17 @@ def decompile_check(
     net = _network_predictions(source_dir, TASKS[task], examples)
     rules: dict[str, dict] = {}
     rule_errors: dict[str, str] = {}
+    rule_hashes: dict[str, str] = {}
     for path in sorted(Path(p) for p in rules_files):
+        key = path.as_posix()
+        if key in rule_hashes:
+            raise ValueError(f"règles B en double : {key}")
+        data = path.read_bytes()
+        rule_hashes[key] = hashlib.sha256(data).hexdigest()
         try:
-            rules[path.name] = _run_rules(path.read_text(encoding="utf-8"), examples, path.name)
+            rules[key] = _run_rules(data.decode("utf-8"), examples, key)
         except measures.RulesFailed as exc:
-            rule_errors[path.name] = str(exc)
+            rule_errors[key] = str(exc)
     vs_network = agreement(program, net, labels)
     record.update(
         {
@@ -186,6 +240,7 @@ def decompile_check(
             "exact": vs_network["rate"] >= threshold,
             "agreement_rules": {n: agreement(program, p, labels) for n, p in rules.items()},
             "rules_errors": rule_errors,
+            "rules_sha256": rule_hashes,
             "matrix": _matrix(labels, program, net, rules),
         }
     )
