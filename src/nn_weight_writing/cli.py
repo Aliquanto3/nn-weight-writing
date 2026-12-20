@@ -502,7 +502,21 @@ def _publish_rules(root: Path, config: str | None, env_file: str | None):
             f"raw réservés contrôlés : {reserved.count} ; sautés (moins de 12 caractères) : "
             f"{reserved.skipped}"
         )
-    rules = Rules(secrets, reserved, frozenset(settings.r_tasks), settings.r_republish)
+    # Revue 4-2 : tâches d'images (aucun code publié) et contrôle de recopie de leurs séances.
+    from nn_weight_writing.sandbox.audit import published_copies
+    from nn_weight_writing.tasks.registry import TASKS
+
+    image_tasks = frozenset(
+        name for name, spec in TASKS.items() if getattr(spec.codec, "image_shape", None)
+    )
+    rules = Rules(
+        secrets,
+        reserved,
+        frozenset(settings.r_tasks),
+        settings.r_republish,
+        image_tasks=image_tasks,
+        copy_check=published_copies,
+    )
     return rules
 
 
@@ -551,6 +565,8 @@ def _publish(args: argparse.Namespace) -> int:
     )
     print(f"archive de R : {result.r_status}")
     print(f"ignorés : {len(result.ignored)}")
+    for line in result.withheld:
+        print(f"séance non publiée : {line}")
     print("data/ hors r_tasks et heldout/ : hors archives (collecte de 1-12a non publiée, Q11)")
     if args.dry_run:
         for name in sorted(result.runs):
@@ -644,7 +660,9 @@ def build_parser() -> argparse.ArgumentParser:
     centroid.add_argument("task", choices=["mnist"])
     centroid.add_argument("--data", required=True, help="data/<task>/train")
     centroid.add_argument("--n", type=int, required=True, help="nombre d'exemples étiquetés")
-    centroid.add_argument("--seed", type=int, required=True, help="graine du tirage des N")
+    centroid.add_argument(
+        "--seed", type=int, default=0, help="nomme le dossier ; les N premiers, comme C"
+    )
     centroid.add_argument("--lot", default="2")
     centroid.add_argument("--runs-root", default="runs")
     centroid.set_defaults(handler=_centroid)

@@ -144,10 +144,13 @@ class ToolService:
         info: OpenInfo,
         config: ProtocolConfig | None = None,
         source: SourceNetwork | None = None,
+        *,
+        allow_empty: bool = False,
     ) -> None:
         self.run_dir = Path(run_dir)
         self.config = config or load_protocol()
-        self.bundle = read_bundle(self.run_dir / BUNDLE_DIR)
+        # `allow_empty` : jeu `empty_datasets` de la tâche (4-2), paquet vide admis.
+        self.bundle = read_bundle(self.run_dir / BUNDLE_DIR, allow_empty=allow_empty)
         if codec.encoder_id != self.bundle.encoder:
             raise ValueError(f"encodeur {codec.encoder_id} ≠ paquet {self.bundle.encoder}")
         self.codec = codec

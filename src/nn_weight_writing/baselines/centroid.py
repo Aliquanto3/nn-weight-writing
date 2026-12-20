@@ -5,8 +5,11 @@ classifieur est exactement un réseau dense 784 → 10 sans couche cachée :
 argmin ‖x − c_k‖² = argmax (2 c_k · x − ‖c_k‖²), d'où `W = 2 Cᵀ` et `b = −‖c_k‖²`. Il est gelé au
 format commun (AD-3) et évalué par `nnww evaluate`, le même code que C. NumPy seul.
 
-Sous-ensemble : les N exemples sont tirés de `data/<tâche>/train` par la graine (tous si N est la
-taille du jeu). Une classe absente du tirage ne peut pas gagner (poids nuls, biais `ABSENT_BIAS`).
+Sous-ensemble : les N premiers exemples de `data/<tâche>/train`, le même mécanisme que C
+(`baselines/train.py`), dont l'ordre est déjà tiré par la graine de `datagen` (revue 4-2). Le
+centroïde est déterministe : la graine ne change ni le tirage ni les poids, elle ne nomme que le
+dossier ; une valeur par N suffit (graine 0). Une classe absente des N ne peut pas gagner (poids
+nuls, biais `ABSENT_BIAS`).
 """
 
 from __future__ import annotations
@@ -51,13 +54,11 @@ def centroid_network(
     return manifest, {"L0.W": weights.astype(np.float32), "L0.b": bias.astype(np.float32)}
 
 
-def subset(size: int, n: int, seed: int) -> np.ndarray:
-    """Indices des N exemples tirés par la graine (triés) ; tous si N = taille du jeu."""
+def subset(size: int, n: int) -> np.ndarray:
+    """Indices des N premiers exemples, comme C (`examples[:n]`)."""
     if not 1 <= n <= size:
         raise ValueError(f"n={n} hors de 1..{size}")
-    if n == size:
-        return np.arange(size)
-    return np.sort(np.random.default_rng(seed).choice(size, size=n, replace=False))
+    return np.arange(n)
 
 
 def run_centroid(
@@ -71,7 +72,7 @@ def run_centroid(
     examples = read_examples(data_dir / "examples.jsonl")
     labels = read_labels(data_dir / "labels.jsonl")
     check_alignment(examples, labels)
-    chosen = [examples[i] for i in subset(len(examples), n, seed)]
+    chosen = [examples[i] for i in subset(len(examples), n)]
     class_ids = [entry["id"] for entry in task.vocabulary]
     index = {cid: i for i, cid in enumerate(class_ids)}
     inputs = np.stack([task.codec.encode(e.raw) for e in chosen])
@@ -83,7 +84,7 @@ def run_centroid(
         "files": {
             name: sha256_file(data_dir / name) for name in ("examples.jsonl", "labels.jsonl")
         },
-        "draw": "all" if n == len(examples) else "choice(seed)",
+        "draw": "all" if n == len(examples) else "first(n)",
     }
     freeze_run(
         run_dir,

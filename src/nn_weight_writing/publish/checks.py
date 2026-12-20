@@ -11,7 +11,7 @@ import json
 import re
 import unicodedata
 import zipfile
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
@@ -461,12 +461,19 @@ def check_notice(
 # --- contrôle d'un membre ou d'un fichier -------------------------------------------------------
 
 
+CopyCheck = Callable[[bytes, bytes | None, list[tuple[str, object]]], dict | None]
+
+
 @dataclass(frozen=True)
 class Rules:
     secrets: Secrets
     reserved: Reserved | None
     r_tasks: frozenset[str]
     r_republish: bool
+    # Revue 4-2 (licence MNIST, option B) : séances des tâches d'images publiées sans code, et
+    # contrôle de recopie `(journal, poids, exemples) -> drapeau | None`, fourni par `cli`.
+    image_tasks: frozenset[str] = frozenset()
+    copy_check: CopyCheck | None = None
 
 
 def check_member(

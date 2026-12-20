@@ -518,6 +518,60 @@ def test_audit_flags_copied_pixels_without_values():
     assert audit("T = [255] * 12\n", examples) == []
 
 
+def test_audit_pixel_overlap_resists_simple_evasions():
+    """Revue 4-2 : tranches, constantes, texte, hexadécimal, base64 et bytes sont lus."""
+    rng = np.random.default_rng(4)
+    examples = [(f"mnist:train:{i}", rng.integers(0, 256, size=784).tolist()) for i in range(3)]
+    fragment = examples[2][1][300:324]
+
+    def kinds(code: str) -> list[str]:
+        return [f["kind"] for f in audit(code, examples)]
+
+    evasions = [
+        f"A = {fragment[:11]}\nB = {fragment[11:]}\n",
+        "\n".join(f"v{i} = {v}" for i, v in enumerate(fragment)) + "\n",
+        f"T = '{' '.join(map(str, fragment))}'\n",
+        f"T = '{bytes(fragment).hex()}'\n",
+        f"T = '{base64.b64encode(bytes(fragment)).decode()}'\n",
+        f"T = {bytes(fragment)!r}\n",
+    ]
+    for code in evasions:
+        assert kinds(code) == ["pixel_overlap"], code
+    flagged = audit(evasions[3], examples)[0]
+    assert flagged["example_ids"] == ["mnist:train:2"] and "samples" not in flagged
+    clean = (
+        "import numpy as np\n"
+        "def build():\n"
+        "    W = np.zeros((784, 32))\n"
+        "    W[100:124, 0] = 0.5\n"
+        "    return {'L0.W': W, 'L0.b': np.zeros(32), 'note': 'deadbeef' * 4}\n"
+    )
+    assert audit(clean, examples) == []
+
+
+def test_empty_bundle_only_for_declared_empty_datasets(mnist_root, tmp_path):
+    """Revue 4-2 : le jeu vide n'est admis que pour `empty_datasets` de la tâche."""
+    from nn_weight_writing.tasks.io import BundleError, materialize_bundle, read_bundle
+
+    spec = get_task("mnist")
+    assert spec.empty_datasets == ("noexamples",)
+    assert all(not get_task(n).empty_datasets for n in ("parity", "legal_s"))
+    empty = mnist_root / "data" / "mnist" / "noexamples" / "examples.jsonl"
+    kwargs = {
+        "task": "mnist",
+        "description": spec.description,
+        "encoder": spec.codec.encoder_id,
+        "vocabulary": list(spec.vocabulary),
+    }
+    with pytest.raises(BundleError, match="aucun exemple"):
+        materialize_bundle(empty, tmp_path / "a", **kwargs)
+    bundle = materialize_bundle(empty, tmp_path / "b", allow_empty=True, **kwargs)
+    assert bundle.examples == ()
+    with pytest.raises(BundleError, match="aucun exemple"):
+        read_bundle(tmp_path / "b")
+    assert read_bundle(tmp_path / "b", allow_empty=True).examples == ()
+
+
 # --- évaluation, centroïde, C ------------------------------------------------------------------
 
 
@@ -619,14 +673,19 @@ def test_centroid_baseline_reproducible_by_seed(mnist_root, tmp_path):
     c = run_centroid("mnist", train, n=40, seed=2, runs_root=tmp_path / "a", lot="2")
     assert a.name == "mnist-centroid-n40-s1"
     weights = lambda d: (d / "frozen" / "weights.npz").read_bytes()  # noqa: E731
-    assert weights(a) == weights(b) and weights(a) != weights(c)
+    # Revue 4-2 : les N premiers, comme C ; la graine ne change pas les poids (une valeur par N).
+    assert weights(a) == weights(b) == weights(c)
     record = json.loads((a / "run.json").read_text("utf-8"))
     assert (record["baseline"], record["n"], record["task"]) == ("centroid", 40, "mnist")
-    assert record["dataset"]["draw"] == "choice(seed)"
-    assert list(subset(5, 5, 9)) == [0, 1, 2, 3, 4]
-    assert list(subset(120, 40, 1)) == list(subset(120, 40, 1))
+    assert record["dataset"]["draw"] == "first(n)"
+    assert list(subset(5, 5)) == [0, 1, 2, 3, 4] and list(subset(120, 3)) == [0, 1, 2]
     with pytest.raises(ValueError):
-        subset(5, 6, 0)
+        subset(5, 6)
+    rows = _lines(train / "examples.jsonl")[:40]
+    labels = {r["id"]: r["label"] for r in _lines(train / "labels.jsonl")}
+    first = np.array([r["raw"] for r in rows if labels[r["id"]] == "3"], dtype=np.float64) / 255
+    with np.load(a / "frozen" / "weights.npz") as frozen:
+        assert np.allclose(frozen["L0.W"][:, 3], 2 * first.mean(axis=0), atol=1e-5)
     full = run_centroid("mnist", train, n=N_TRAIN, seed=0, runs_root=tmp_path / "a", lot="2")
     evaluate(full, mnist_root / "heldout")
     assert _accuracy(full) == {"correct": N_TEST, "n": N_TEST}
@@ -704,3 +763,148 @@ def test_providers_carry_tool_images():
     ]
     plain = ChatRequest("m", "sys", messages[:2] + (messages[3],), (), 10)
     assert [m["role"] for m in to_openai_messages(plain)] == ["system", "user", "assistant", "tool"]
+
+
+# --- revue 4-2 : publication d'une séance d'images sans code ---------------------------------
+
+
+def _publish_rules(heldout: Path, *, images: bool = True):
+    from nn_weight_writing.publish.checks import Rules, collect_secrets, load_reserved
+    from nn_weight_writing.sandbox.audit import published_copies
+
+    secrets = collect_secrets({}, [])
+    reserved = load_reserved(heldout)
+    if not images:
+        return Rules(secrets, reserved, frozenset(), False)
+    return Rules(
+        secrets,
+        reserved,
+        frozenset(),
+        False,
+        image_tasks=frozenset({"mnist"}),
+        copy_check=published_copies,
+    )
+
+
+def _plan(root: Path, lot: int, rules):
+    from nn_weight_writing.publish import archive
+
+    return archive.plan(root, lot, root / "dist", rules, root / "NOTICE")
+
+
+def test_publish_image_session_without_code(session_env, mnist_root):
+    provider = FakeProvider(
+        [
+            reply(calls=[("show_examples", {}), ("submit_rules", {"code": RULES})]),
+            reply(calls=[("run_on_examples", {}), ("freeze", {})]),
+        ]
+    )
+    outcome = session_env.run(
+        fake_model(), method="B", provider=provider, **_mnist_kwargs(mnist_root)
+    )
+    assert outcome.reason == "frozen"
+    local = (outcome.run_dir / "journal.jsonl").read_bytes()
+    result = _plan(session_env.tmp, 2, _publish_rules(mnist_root / "heldout"))
+    assert result.violations == [] and result.withheld == []
+    prefix = f"runs/2/{outcome.run_dir.name}/"
+    assert prefix + "frozen/rules.py" not in result.runs
+    journal = result.runs[prefix + "journal.jsonl"]
+    assert b"def predict" not in journal and b"predict(raw)" not in journal
+    digest = hashlib.sha256(RULES.encode("utf-8")).hexdigest()
+    withheld = json.loads(result.runs[prefix + "withheld.json"])
+    assert withheld["files"] == {"frozen/rules.py": {"sha256": digest, "bytes": len(RULES)}}
+    records = [json.loads(line) for line in journal.decode("utf-8").splitlines()]
+    submitted = next(r for r in records if r["type"] == "tool_call" and r["tool"] == "submit_rules")
+    assert submitted["arguments"]["code"] == {
+        "redacted": True,
+        "sha256": digest,
+        "length": len(RULES),
+    }
+    freeze = next(r for r in records if r["type"] == "freeze")
+    assert freeze["files"]["rules.py"] == digest
+    # Le journal local reste intact ; seules les lignes porteuses de code changent.
+    assert (outcome.run_dir / "journal.jsonl").read_bytes() == local and b"def predict" in local
+    kept = (set(local.split(b"\n")) & set(journal.split(b"\n"))) - {b""}
+    assert len(kept) == len(records) - 2  # tool_call et model_call de submit_rules
+
+
+def test_publish_withholds_image_session_with_copied_weights(session_env, mnist_root):
+    session_rows = _lines(mnist_root / "data" / "mnist" / "session" / "examples.jsonl")
+    template = [round(v / 255, 4) for v in session_rows[4]["raw"]]
+    manifest = {
+        "encoder": "mnist.pixels@1",
+        "layers": [
+            {"type": "dense", "in": 784, "out": 12, "activation": "relu"},
+            {"type": "dense", "in": 12, "out": 10, "activation": "identity"},
+        ],
+    }
+    rows = [[t] + [0.0] * 11 for t in template]  # gabarit recopié : colonne 0 de L0.W
+
+    def write(layer: int, param: str, start: int, values: list) -> tuple[str, dict]:
+        args = {"layer": layer, "param": param, "row_start": start, "rows": values}
+        return ("write_weights", args)
+
+    calls = [("declare_network", {"manifest": manifest})]
+    calls += [write(0, "W", i, rows[i : i + 392]) for i in (0, 392)]
+    calls += [write(0, "b", 0, [0.0] * 12), write(1, "W", 0, [[0.0] * 10] * 12)]
+    calls.append(write(1, "b", 0, [0.0] * 10))
+    blocks = [{"rule": "gabarit", "types": ["0"], "units": [[0, u] for u in range(12)]}]
+    provider = FakeProvider([reply(calls=calls), reply(calls=[("freeze", {"blocks": blocks})])])
+    outcome = session_env.run(
+        fake_model(),
+        method="A-literal",
+        provider=provider,
+        size_target=10_000,
+        **_mnist_kwargs(mnist_root),
+    )
+    assert outcome.reason == "frozen", outcome.detail
+    result = _plan(session_env.tmp, 2, _publish_rules(mnist_root / "heldout"))
+    name = f"runs/2/{outcome.run_dir.name}"
+    assert not [m for m in result.runs if m.startswith(name + "/")]
+    assert len(result.withheld) == 1 and result.withheld[0].startswith(name + " : recopie")
+    assert session_rows[4]["id"] in result.withheld[0] and result.violations == []
+    # Le signal vient des poids : le journal expurgé (rows retirés) ne porte plus le gabarit.
+    from nn_weight_writing.publish.archive import redact_journal
+    from nn_weight_writing.sandbox.audit import published_copies
+
+    journal = redact_journal((outcome.run_dir / "journal.jsonl").read_bytes())
+    pairs = [(r["id"], r["raw"]) for r in session_rows]
+    assert published_copies(journal, None, pairs) is None
+    weights = (outcome.run_dir / "frozen" / "weights.npz").read_bytes()
+    assert session_rows[4]["id"] in published_copies(journal, weights, pairs)["example_ids"]
+
+
+def test_publish_non_image_lot_unchanged_by_image_rules(tmp_path):
+    from artefacts import write_baseline, write_heldout, write_session
+
+    root = tmp_path / "artefacts"
+    write_heldout(root / "heldout", "typed", "eval", [("Cass. civ. 1re, 12 mai 2021", "a", "a")])
+    lot = root / "runs" / "1"
+    write_session(lot, attempt=1, stamp="20261107T010000Z", rules="def predict(raw):\n    1\n")
+    write_session(lot, attempt=2, stamp="20261107T020000Z")
+    write_baseline(lot, n=64, seed=0)
+    before = _plan(root, 1, _publish_rules(root / "heldout", images=False))
+    after = _plan(root, 1, _publish_rules(root / "heldout"))
+    assert before.runs == after.runs and before.ignored == after.ignored
+    assert after.withheld == [] and after.violations == before.violations
+    assert any(m.endswith("frozen/rules.py") for m in after.runs)
+
+
+def test_publish_withholds_image_session_with_pixels_in_labels(session_env, mnist_root):
+    """Les labels de B peuvent porter jusqu'à 1 000 caractères : le contrôle de recopie lit
+    aussi le journal expurgé, et une séance qui y fait sortir des pixels n'est pas publiée."""
+    leak = "def predict(raw):\n    return str(raw[56:140])\n"
+    provider = FakeProvider(
+        [
+            reply(calls=[("submit_rules", {"code": leak})]),
+            reply(calls=[("run_on_examples", {}), ("freeze", {})]),
+        ]
+    )
+    outcome = session_env.run(
+        fake_model(), method="B", provider=provider, **_mnist_kwargs(mnist_root)
+    )
+    assert outcome.reason == "frozen"
+    passes = [r for r in read_journal(outcome.run_dir) if r["type"] == "pass"]
+    assert passes[0]["outputs"][0]["label"].startswith("[")
+    result = _plan(session_env.tmp, 2, _publish_rules(mnist_root / "heldout"))
+    assert len(result.withheld) == 1 and not [m for m in result.runs if "/mnist-" in m]

@@ -6,6 +6,13 @@ puis écriture, seulement si aucun contrôle ne refuse.
 `run.json`, `frozen/**`, `eval*.json` ; plus `runs/<N>/SHA256SUMS`. `r-lot<N>.tar.gz` (si
 `r_republish` et un jeu de `r_tasks` sous `data/` ou `heldout/`) : `examples.jsonl`,
 `labels.jsonl`, `dataset.json`, `sources.jsonl` de chaque jeu, plus `SHA256SUMS`.
+
+Séance d'une tâche d'images (`Rules.image_tasks`, revue 4-2, licence MNIST option B) : aucun
+code publié. Dans le journal archivé, les arguments de code (`code`, `rows`, `invalid`) des
+appels d'outil sont remplacés par `{redacted, sha256, length}` (le journal local reste intact) ;
+`frozen/script.py` et `frozen/rules.py` sont retenus, leurs empreintes dans `withheld.json`. Si
+le contrôle de recopie (`Rules.copy_check`) signale le journal ou les poids, la séance entière
+n'est pas publiée (`Plan.withheld`). Les autres tâches sont archivées comme avant.
 """
 
 from __future__ import annotations
@@ -41,6 +48,12 @@ from nn_weight_writing.publish.checks import (
 
 SYSTEM_PROMPT_FILE = "system_prompt.md"
 SUMS_FILE = "SHA256SUMS"
+# Revue 4-2 : séances d'images.
+WITHHELD_FILE = "withheld.json"
+CODE_FILES = ("script.py", "rules.py")
+CODE_ARGUMENTS = frozenset({"code", "rows", "invalid"})
+BUNDLE_EXAMPLES = "bundle/examples.jsonl"
+WEIGHTS_FILE = "weights.npz"
 R_FILES = ("examples.jsonl", "labels.jsonl", "dataset.json", "sources.jsonl")
 
 
@@ -62,6 +75,8 @@ class Plan:
     sessions: int = 0
     baselines: int = 0
     violations: list[Violation] = field(default_factory=list)
+    # Séances d'images non publiées : recopie d'exemples signalée (revue 4-2).
+    withheld: list[str] = field(default_factory=list)
 
 
 def _session_task(journal: Path) -> str:
@@ -112,39 +127,192 @@ def _dir_members(run_dir: Path, names: tuple[str, ...]) -> list[Path]:
     return sorted(set(files))
 
 
-def collect_runs(root: Path, lot: int, r_tasks: frozenset[str]) -> tuple[Plan, set[str]]:
-    """Membres de l'archive des runs (liste blanche) et ceux qui sont des artefacts de R."""
+def _digest(value: object) -> dict:
+    """Empreinte d'un argument de code retiré : sha256 (UTF-8 d'une chaîne, JSON sinon)."""
+    if isinstance(value, str):
+        data = value.encode("utf-8", "surrogatepass")
+    else:
+        data = json.dumps(value, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    length = len(value) if isinstance(value, str | list | dict) else len(data)
+    return {"redacted": True, "sha256": hashlib.sha256(data).hexdigest(), "length": length}
+
+
+def _redact_arguments(arguments: object) -> object:
+    if not isinstance(arguments, dict):
+        return arguments
+    return {k: _digest(v) if k in CODE_ARGUMENTS else v for k, v in arguments.items()}
+
+
+def _redact_argument_text(text: object) -> object:
+    """`arguments` d'un appel d'outil du pilote API (chaîne JSON)."""
+    if not isinstance(text, str):
+        return _redact_arguments(text)
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return json.dumps(_digest(text), ensure_ascii=False)
+    if isinstance(value, dict):
+        return json.dumps(_redact_arguments(value), ensure_ascii=False)
+    return json.dumps(_digest(text), ensure_ascii=False)
+
+
+def _redact_exchange(value: object) -> object:
+    """Appels d'outil d'un échange : `tool_calls[].arguments` (API), `tool_use.input` (Claude)."""
+    if isinstance(value, list):
+        return [_redact_exchange(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    out = {k: _redact_exchange(v) for k, v in value.items()}
+    if isinstance(out.get("tool_calls"), list):
+        out["tool_calls"] = [
+            {**c, "arguments": _redact_argument_text(c["arguments"])}
+            if isinstance(c, dict) and "arguments" in c
+            else c
+            for c in out["tool_calls"]
+        ]
+    if out.get("type") == "tool_use" and "input" in out:
+        out["input"] = _redact_arguments(out["input"])
+    return out
+
+
+def redact_journal(data: bytes) -> bytes:
+    """Journal d'une séance d'images sans code ; lignes inchangées gardées octet pour octet.
+
+    Une ligne illisible est gardée telle quelle : le contrôle `uncheckable` la refuse ensuite."""
+    out = []
+    for line in data.split(b"\n"):
+        try:
+            record = json.loads(line) if line.strip() else None
+        except ValueError:
+            record = None
+        if not isinstance(record, dict):
+            out.append(line)
+            continue
+        if record.get("type") == "tool_call" and "arguments" in record:
+            redacted = {**record, "arguments": _redact_arguments(record["arguments"])}
+            if not isinstance(record["arguments"], dict):
+                redacted["arguments"] = _digest(record["arguments"])
+        elif record.get("type") == "model_call" and "exchange" in record:
+            redacted = {**record, "exchange": _redact_exchange(record["exchange"])}
+        else:
+            redacted = record
+        if redacted == record:
+            out.append(line)
+        else:
+            out.append(json.dumps(redacted, ensure_ascii=False).encode("utf-8"))
+    return b"\n".join(out)
+
+
+def _bundle_examples(run_dir: Path) -> list[tuple[str, object]] | None:
+    path = run_dir / BUNDLE_EXAMPLES
+    if not path.is_file() or is_linked(path, run_dir):
+        return None
+    pairs = []
+    for line in path.read_text("utf-8").splitlines():
+        if line.strip():
+            row = json.loads(line)
+            pairs.append((row.get("id"), row.get("raw")))
+    return pairs
+
+
+def _image_session(
+    run_dir: Path, files: list[Path], name: str, rules: Rules, plan: Plan
+) -> list[tuple[Path, bytes]] | None:
+    """Membres publiables d'une séance d'images (chemin, octets), ou None si elle est retenue."""
+    members: list[tuple[Path, bytes]] = []
+    withheld: dict[str, dict] = {}
+    weights: bytes | None = None
+    journal = b""
+    for path in files:
+        relative = path.relative_to(run_dir).as_posix()
+        if is_linked(path, run_dir):
+            members.append((path, b""))  # refusé par `add` (lien)
+            continue
+        data = path.read_bytes()
+        if path.parent.name == FROZEN_DIR and path.name in CODE_FILES:
+            digest = hashlib.sha256(data).hexdigest()
+            withheld[relative] = {"sha256": digest, "bytes": len(data)}
+            continue
+        if path.name == JOURNAL_FILE and path.parent == run_dir:
+            data = journal = redact_journal(data)
+        if path.parent.name == FROZEN_DIR and path.name == WEIGHTS_FILE:
+            weights = data
+        members.append((path, data))
+    examples = _bundle_examples(run_dir)
+    if rules.copy_check is None or examples is None:
+        detail = "séance d'images : contrôle de recopie ou exemples du paquet indisponibles"
+        plan.violations.append(Violation(name, PublishRefusalCode.UNCHECKABLE, detail))
+        return members
+    try:
+        flag = rules.copy_check(journal, weights, examples)
+    except (ValueError, OSError) as exc:
+        detail = f"contrôle de recopie impossible ({type(exc).__name__})"
+        plan.violations.append(Violation(name, PublishRefusalCode.UNCHECKABLE, detail))
+        return members
+    if flag:
+        ids = ", ".join(str(i) for i in flag.get("example_ids", []))
+        plan.withheld.append(f"{name} : recopie d'exemples ({flag.get('count')} fragments ; {ids})")
+        return None
+    if withheld:
+        note = {
+            "reason": "tâche d'images : code non publié (licence MNIST, option B)",
+            "files": withheld,
+        }
+        text = json.dumps(note, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        members.append((run_dir / WITHHELD_FILE, text.encode("utf-8")))
+    return members
+
+
+def collect_runs(
+    root: Path, lot: int, r_tasks: frozenset[str], rules: Rules | None = None
+) -> tuple[Plan, set[str]]:
+    """Membres de l'archive des runs (liste blanche) et ceux qui sont des artefacts de R.
+
+    `rules` porte les tâches d'images et le contrôle de recopie (revue 4-2) ; sans elles, rien
+    ne change pour les autres tâches."""
     lot_dir = Path(root) / "runs" / str(lot)
     if not lot_dir.is_dir():
         raise FileNotFoundError(f"{lot_dir} : dossier du lot introuvable")
     plan = Plan(lot)
     r_members: set[str] = set()
     prefix = f"runs/{lot}/"
+    image_tasks = rules.image_tasks if rules is not None else frozenset()
 
-    def add(files: list[Path], is_r: bool) -> None:
-        for path in files:
+    def add(files: list[tuple[Path, bytes | None]], is_r: bool) -> None:
+        for path, given in files:
             name = prefix + path.relative_to(lot_dir).as_posix()
-            if is_linked(path, lot_dir):  # un lien pourrait viser `.env` ou le réservé
+            if path.exists() and is_linked(path, lot_dir):  # un lien pourrait viser `.env`
                 plan.violations.append(link_violation(name))
                 plan.runs[name] = b""
                 continue
-            data = path.read_bytes()
+            data = path.read_bytes() if given is None else given
             plan.runs[name] = data
             if is_r or (path.name.startswith("eval") and _eval_tasks(data) & r_tasks):
                 r_members.add(name)
 
+    seen: set[str] = set()
     for run_dir in sorted(p for p in lot_dir.iterdir() if (p / JOURNAL_FILE).is_file()):
         plan.sessions += 1
         task = _session_task(run_dir / JOURNAL_FILE)
-        add(_dir_members(run_dir, (JOURNAL_FILE, SYSTEM_PROMPT_FILE)), task in r_tasks)
+        files = _dir_members(run_dir, (JOURNAL_FILE, SYSTEM_PROMPT_FILE))
+        if task in image_tasks:
+            seen.update(prefix + p.relative_to(lot_dir).as_posix() for p in files)
+            name = prefix + run_dir.relative_to(lot_dir).as_posix()
+            members = _image_session(run_dir, files, name, rules, plan)
+            if members is not None:
+                add(list(members), task in r_tasks)
+            continue
+        add([(p, None) for p in files], task in r_tasks)
     for run_dir in sorted(p.parent for p in lot_dir.glob(f"**/train/*/{RUN_FILE}")):
         plan.baselines += 1
         tasks = _json_task((run_dir / RUN_FILE).read_bytes(), "task")
-        add(_dir_members(run_dir, (RUN_FILE,)), bool(tasks & r_tasks))
+        add([(p, None) for p in _dir_members(run_dir, (RUN_FILE,))], bool(tasks & r_tasks))
     plan.ignored = sorted(
         prefix + p.relative_to(lot_dir).as_posix()
         for p in lot_dir.rglob("*")
-        if p.is_file() and prefix + p.relative_to(lot_dir).as_posix() not in plan.runs
+        if p.is_file()
+        and prefix + p.relative_to(lot_dir).as_posix() not in plan.runs
+        and prefix + p.relative_to(lot_dir).as_posix() not in seen
     )
     return plan, r_members
 
@@ -172,7 +340,7 @@ def plan(
 ) -> Plan:
     """Toutes les listes et tous les contrôles, sans aucune écriture."""
     root = Path(root)
-    result, r_members = collect_runs(root, lot, rules.r_tasks)
+    result, r_members = collect_runs(root, lot, rules.r_tasks, rules)
     found = result.violations
     if rules.reserved is None:
         found.append(Violation("heldout/", PublishRefusalCode.NO_HELDOUT, "aucun jeu réservé"))

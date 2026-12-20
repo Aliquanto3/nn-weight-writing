@@ -114,13 +114,13 @@ def materialize_bundle(
         for example in examples:
             line = json.dumps({"id": example.id, "raw": example.raw}, ensure_ascii=False)
             handle.write(line + "\n")
-    return read_bundle(bundle_dir)
+    return read_bundle(bundle_dir, allow_empty=allow_empty)
 
 
-def read_bundle(bundle_dir: Path) -> Bundle:
+def read_bundle(bundle_dir: Path, *, allow_empty: bool = False) -> Bundle:
     """Lit le paquet : les outils de séance ne lisent que ce dossier (AD-2).
 
-    Un paquet vide n'existe que si `materialize_bundle` l'a admis (`allow_empty`)."""
+    `allow_empty` : paquet vide admis, pour le seul jeu `empty_datasets` de la tâche (4-2)."""
     bundle_dir = Path(bundle_dir)
     meta = json.loads((bundle_dir / TASK_FILE).read_text("utf-8"))
     if set(meta) != {"task", "description", "encoder", "vocabulary"}:
@@ -130,5 +130,5 @@ def read_bundle(bundle_dir: Path) -> Bundle:
         description=meta["description"],
         encoder=meta["encoder"],
         vocabulary=_vocabulary(meta["vocabulary"]),
-        examples=tuple(read_examples(bundle_dir / EXAMPLES_FILE, allow_empty=True)),
+        examples=tuple(read_examples(bundle_dir / EXAMPLES_FILE, allow_empty=allow_empty)),
     )

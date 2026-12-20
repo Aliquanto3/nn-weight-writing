@@ -69,7 +69,7 @@ Lots suivants :
 
 - **CAP-14** — lot 2, où le réseau compte
   - **intent:** On teste « l'écriture cale sur les tâches perceptives » sur MNIST, comparable à Goworek et al. (784 → 32 → 32 → 10 ; 49,6 % sans exemple, 82,0 % pour l'image moyenne par chiffre), avec la méthode B, la courbe C et notre protocole (recadré le 2026-12-20, story 4-2).
-  - **success:** Exactitude réservée sur les 10 000 images de test de A-programme, A-littéral et B (20 passes, 100 images non annotées) et de A-programme sans exemple (0 passe), 3 tentatives par case ; centroïde et C à N = 64 … 60 000, graines 0–2 ; aucun pixel MNIST publié (option B du constat 1-4) ; prédictions scellées comparées aux mesures. Fashion-MNIST, chiffres 8×8, formes synthétiques et échelle 10⁴–10⁷ : backlog de l'epic 2.
+  - **success:** Exactitude réservée sur les 10 000 images de test de A-programme, A-littéral et B (20 passes, 100 images non annotées) et de A-programme sans exemple (0 passe), 3 tentatives par case ; centroïde (une valeur par N) et C (graines 0–2) à N = 64 … 60 000 ; aucun pixel MNIST publié (option B du constat 1-4) ; prédictions scellées comparées aux mesures. Fashion-MNIST, chiffres 8×8, formes synthétiques et échelle 10⁴–10⁷ : backlog de l'epic 2.
 - **CAP-15** — lot 3 conditionnel
   - **intent:** Un petit transformer écrit par le LLM sur 1 ou 2 tâches algorithmiques est comparé à Tracr et à un entraînement, si les trois conditions de déclenchement de `methodes-et-lots.md` sont réunies après le lot 2.
   - **success:** Exactitude des trois sur la même tâche et le même jeu réservé.

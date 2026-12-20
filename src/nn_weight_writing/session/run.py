@@ -168,6 +168,7 @@ def run_session(
     service: ToolService | None = None
     detail: str | None = None
     try:
+        allow_empty = dataset in task.empty_datasets
         bundle = materialize_bundle(
             examples,
             run_dir / BUNDLE_DIR,
@@ -175,7 +176,7 @@ def run_session(
             description=task.description,
             encoder=task.codec.encoder_id,
             vocabulary=list(task.vocabulary),
-            allow_empty=dataset in task.empty_datasets,
+            allow_empty=allow_empty,
         )
         system = prompt.system_prompt(
             method, pass_budget, size_target, prediction=lot_config is not None, blind=blind
@@ -212,7 +213,9 @@ def run_session(
             source_run=None if source is None else source.record,
             blind=blind,
         )
-        service = ToolService(run_dir, task.codec, info, protocol, source=source)
+        service = ToolService(
+            run_dir, task.codec, info, protocol, source=source, allow_empty=allow_empty
+        )
         # Aveugle (story 4-7) : labels = classes du décodeur du réseau, pas le vocabulaire.
         labels = tuple(task.codec.class_ids) if blind else ()
         task_text = prompt.task_message(

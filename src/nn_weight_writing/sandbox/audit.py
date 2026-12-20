@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import ast
+import base64
+import binascii
+import re
 from collections.abc import Sequence
 
 FRAGMENT_LEN = 12
@@ -48,6 +51,11 @@ def _fragment_overlap(literals: list[str], examples: Sequence[tuple[str, str]]) 
     }
 
 
+_NUMBER_TEXT = re.compile(r"[-+]?\d+(?:\.\d*)?(?:[eE][-+]?\d+)?")
+_HEX_TEXT = re.compile(r"(?:0x)?[0-9a-fA-F]+")
+_B64_TEXT = re.compile(r"[A-Za-z0-9+/_-]+={0,2}")
+
+
 def _number(node: ast.AST) -> float | None:
     """Constante numérique d'un littéral, signe moins compris ; `None` sinon."""
     sign = 1
@@ -59,15 +67,57 @@ def _number(node: ast.AST) -> float | None:
     return None
 
 
-def _numeric_literals(tree: ast.AST) -> list[list[float]]:
-    """Suites de nombres des littéraux de liste ou de tuple (une suite par littéral)."""
-    out = []
+def _source_numbers(tree: ast.AST) -> list[float]:
+    """Tous les littéraux numériques du module, dans l'ordre du source et mis bout à bout (revue
+    4-2) : une image découpée en petites listes, en constantes ou en arguments reste une suite."""
+    found: list[tuple[int, int, float]] = []
+    signed: set[int] = set()
     for node in ast.walk(tree):
-        if isinstance(node, ast.List | ast.Tuple) and len(node.elts) >= PIXEL_FRAGMENT_LEN:
-            values = [_number(elt) for elt in node.elts]
-            if all(v is not None for v in values):
-                out.append(values)
+        if isinstance(node, ast.UnaryOp) and _number(node) is not None:
+            signed.add(id(node.operand))
+            found.append((node.lineno, node.col_offset, _number(node)))
+    for node in ast.walk(tree):
+        if id(node) not in signed and isinstance(node, ast.Constant):
+            value = _number(node)
+            if value is not None:
+                found.append((node.lineno, node.col_offset, value))
+    return [value for _, _, value in sorted(found)]
+
+
+def _decoded_sequences(value: str | bytes) -> list[list[float]]:
+    """Suites d'octets ou de nombres qu'une chaîne ou des bytes peuvent porter : bytes bruts,
+    nombres écrits en texte, hexadécimal et base64 plausibles (revue 4-2)."""
+    if isinstance(value, bytes):
+        return [list(value)] if len(value) >= PIXEL_FRAGMENT_LEN else []
+    out: list[list[float]] = []
+    numbers = _NUMBER_TEXT.findall(value)
+    if len(numbers) >= PIXEL_FRAGMENT_LEN:
+        out.append([float(n) for n in numbers])
+    compact = "".join(value.split())
+    if len(compact) < 2 * PIXEL_FRAGMENT_LEN:
+        return out
+    hex_text = compact.replace("0x", "").replace(",", "").replace("\\x", "")
+    if _HEX_TEXT.fullmatch(hex_text) and len(hex_text) % 2 == 0:
+        out.append(list(bytes.fromhex(hex_text)))
+    if _B64_TEXT.fullmatch(compact):
+        padded = compact + "=" * (-len(compact) % 4)
+        for decode in (base64.b64decode, base64.urlsafe_b64decode):
+            try:
+                data = decode(padded)
+            except binascii.Error, ValueError:
+                continue
+            if len(data) >= PIXEL_FRAGMENT_LEN:
+                out.append(list(data))
     return out
+
+
+def _encoded_sequences(tree: ast.AST) -> list[list[float]]:
+    return [
+        seq
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str | bytes)
+        for seq in _decoded_sequences(node.value)
+    ]
 
 
 def _levels(values: Sequence[float], scale: float) -> tuple[int, ...]:
@@ -92,27 +142,49 @@ def _pixel_windows(raw: list) -> list[tuple[int, ...]]:
     return windows
 
 
-def _pixel_overlap(tree: ast.AST, examples: Sequence[tuple[str, object]]) -> dict | None:
-    """Fragments d'intensités d'un exemple d'image recopiés dans un littéral numérique.
-
-    Les littéraux sont lus de 0 à 255, ou de 0 à 1 (multipliés par 255) si aucune valeur ne
-    dépasse 1. Le drapeau ne porte que les identifiants, jamais les valeurs (option B, 4-2).
-    """
+def example_windows(examples: Sequence[tuple[str, object]]) -> dict[tuple[int, ...], str]:
+    """Fenêtres d'intensités des exemples d'image (`raw` : liste d'entiers) -> identifiant."""
     windows: dict[tuple[int, ...], str] = {}
     for example_id, raw in examples:
         if isinstance(raw, list) and raw and all(type(v) is int for v in raw):
             for window in _pixel_windows(raw):
                 windows.setdefault(window, example_id)
-    if not windows:
-        return None
-    hits: dict[tuple[int, ...], str] = {}
-    for values in _numeric_literals(tree):
-        scale = PIXEL_MAX if max(abs(v) for v in values) <= 1 else 1.0
+    return windows
+
+
+def _window_hits(values: Sequence[float], windows: dict[tuple[int, ...], str], hits: dict) -> None:
+    """Fenêtres d'une suite lue de 0 à 255, ou de 0 à 1 (fois 255), présentes chez un exemple.
+
+    Une fenêtre n'est lue à une échelle que si ses 12 valeurs sont toutes dans la plage."""
+    n = len(values)
+    if n < PIXEL_FRAGMENT_LEN:
+        return
+    for scale, top in ((1.0, PIXEL_MAX), (float(PIXEL_MAX), 1.0)):
         levels = _levels(values, scale)
-        for i in range(len(levels) - PIXEL_FRAGMENT_LEN + 1):
+        bad = [0]
+        for v in values:
+            bad.append(bad[-1] + (not 0 <= v <= top))
+        for i in range(n - PIXEL_FRAGMENT_LEN + 1):
+            if bad[i + PIXEL_FRAGMENT_LEN] != bad[i]:
+                continue
             window = levels[i : i + PIXEL_FRAGMENT_LEN]
             if window in windows:
                 hits.setdefault(window, windows[window])
+
+
+def pixel_copies(
+    sequences: Sequence[Sequence[float]], examples: Sequence[tuple[str, object]]
+) -> dict | None:
+    """Drapeau `pixel_overlap` de suites de nombres (code, poids) contre des exemples d'image.
+
+    Partagé avec le contrôle de recopie des poids de `nnww publish` (revue 4-2). Le drapeau ne
+    porte que les identifiants, jamais les valeurs (option B)."""
+    windows = example_windows(examples)
+    if not windows:
+        return None
+    hits: dict[tuple[int, ...], str] = {}
+    for values in sequences:
+        _window_hits(values, windows, hits)
     if not hits:
         return None
     return {
@@ -120,6 +192,66 @@ def _pixel_overlap(tree: ast.AST, examples: Sequence[tuple[str, object]]) -> dic
         "count": len(hits),
         "example_ids": sorted(set(hits.values()))[:MAX_SAMPLES],
     }
+
+
+def _pixel_overlap(tree: ast.AST, examples: Sequence[tuple[str, object]]) -> dict | None:
+    """Fragments d'intensités d'un exemple d'image recopiés dans le code.
+
+    Sont lus : tous les littéraux numériques bout à bout dans l'ordre du source, et les suites
+    que portent les chaînes et les bytes (nombres en texte, hexadécimal, base64). Risque résiduel
+    documenté (revue 4-2) : valeurs calculées, compressées, chiffrées ou en flottants binaires
+    échappent à cette heuristique ; c'est un garde-fou du protocole, pas une preuve.
+    """
+    return pixel_copies([_source_numbers(tree), *_encoded_sequences(tree)], examples)
+
+
+def _json_strings(value: object) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [s for item in value.values() for s in _json_strings(item)]
+    if isinstance(value, list):
+        return [s for item in value for s in _json_strings(item)]
+    return []
+
+
+def published_copies(
+    journal: bytes, weights: bytes | None, examples: Sequence[tuple[str, object]]
+) -> dict | None:
+    """Contrôle de recopie d'une séance d'images avant `nnww publish` (revue 4-2).
+
+    Cherche des fragments d'intensités des exemples du paquet dans le journal à publier (tous
+    ses nombres bout à bout, et les suites que portent ses chaînes : nombres en texte,
+    hexadécimal, base64) et dans les poids gelés (lignes et colonnes de chaque matrice, telles
+    quelles et ramenées à leur maximum). Rend le drapeau `pixel_overlap`, sans valeur, ou None.
+    """
+    import io
+    import json
+
+    import numpy as np
+
+    text = journal.decode("utf-8", "replace")
+    sequences: list[list[float]] = [[float(n) for n in _NUMBER_TEXT.findall(text)]]
+    for line in text.splitlines():
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        for string in _json_strings(record):
+            sequences += _decoded_sequences(string)
+    if weights is not None:
+        with np.load(io.BytesIO(weights), allow_pickle=False) as archive:
+            for name in archive.files:
+                matrix = np.asarray(archive[name], dtype=np.float64)
+                if matrix.ndim != 2 or not np.isfinite(matrix).all():
+                    continue
+                for vectors in (matrix, matrix.T):
+                    for vector in vectors:
+                        sequences.append(vector.tolist())
+                        top = float(np.abs(vector).max())
+                        if top > 0:
+                            sequences.append((vector / top).tolist())
+    return pixel_copies(sequences, examples)
 
 
 def _iter_size(node: ast.expr) -> int | None:
