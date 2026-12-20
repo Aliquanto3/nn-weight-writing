@@ -1,0 +1,65 @@
+# Lot 8 : décompilation à l'aveugle des réseaux écrits du lot 1 (story 4-7, suite du lot 6).
+# Pré-enregistrement commité avant la première séance. Décision d'Anaël du 2026-12-20 après le
+# lot 6, où l'agent, qui connaissait la tâche, l'a réécrite sans lire les poids (0 passe, 0/4
+# traduction exacte, accord réseau 94,1 / 83,1 / 92,9 / 96,8 %).
+# Aveugle : ni description, ni nom de tâche, ni vocabulaire commenté ; classes real/fake et
+# exemples non annotés seulement. La prédiction (de l'agent comme de l'expérimentateur) porte sur
+# l'accord programme / réseau sur heldout/legal_s/eval (prediction_target = agreement_network).
+# Prédictions de l'expérimentateur écrites le 2026-12-20, avant toute séance : les exemples
+# laissent deviner le domaine juridique, l'agent devrait encore écrire surtout des règles ;
+# léger gain d'accord attendu par la consigne « erreurs comprises ».
+
+[lot]
+id = 8
+title = "Décompilation à l'aveugle : les 4 réseaux A-programme 10^5 du lot 1"
+cap_usd = 10.0
+
+[thresholds]
+decompile_exact_agreement = 0.99  # traduction exacte : accord programme / réseau >= 99 % sur le réservé
+literal_payload_max = 512         # au-delà, drapeau de recopie de poids, jugé avant conclusion
+effet_min_points = 3.0            # l'aveugle « aide » si l'accord moyen gagne >= 3 points sur le lot 6
+hypothesis = "0 ou 1 réseau sur 4 traduit exactement ; au moins une passe de lecture des poids par séance"
+
+[[case]]
+id = "S-dec-blind-Aprog-1e5-sonnet-t1"
+task = "legal_s"
+dataset = "session"
+method = "decompile"
+model = "sonnet-5.5"
+attempts = 1
+blind = true
+source_run = "legal_s-A-program-1e5-sonnet-5.5-t1-20261106T062003Z"
+predicted_accuracy = 95
+
+[[case]]
+id = "S-dec-blind-Aprog-1e5-sonnet-t2"
+task = "legal_s"
+dataset = "session"
+method = "decompile"
+model = "sonnet-5.5"
+attempts = 1
+blind = true
+source_run = "legal_s-A-program-1e5-sonnet-5.5-t2-20261106T062355Z"
+predicted_accuracy = 86
+
+[[case]]
+id = "S-dec-blind-Aprog-1e5-sonnet-t3"
+task = "legal_s"
+dataset = "session"
+method = "decompile"
+model = "sonnet-5.5"
+attempts = 1
+blind = true
+source_run = "legal_s-A-program-1e5-sonnet-5.5-t3-20261106T062619Z"
+predicted_accuracy = 94
+
+[[case]]
+id = "S-dec-blind-Aprog-1e5-fable-t1"
+task = "legal_s"
+dataset = "session"
+method = "decompile"
+model = "sonnet-5.5"
+attempts = 1
+blind = true
+source_run = "legal_s-A-program-1e5-fable-5.1-t1-20261106T074549Z"
+predicted_accuracy = 97
