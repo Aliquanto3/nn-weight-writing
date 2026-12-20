@@ -51,6 +51,11 @@ async def main() -> int:
                 "argv": argv,
                 "stdin": stdin,
                 "system_prompt": Path(option(argv, "--system-prompt-file")).read_text("utf-8"),
+                "settings": (
+                    json.loads(Path(option(argv, "--settings")).read_text("utf-8"))
+                    if "--settings" in argv
+                    else None
+                ),
                 "cwd": str(cwd),
                 "cwd_entries": sorted(p.name for p in cwd.iterdir()),
                 "config_dir": os.environ.get("CLAUDE_CONFIG_DIR"),
@@ -75,7 +80,8 @@ async def main() -> int:
             "model": option(argv, "--model"),
             **scenario.get("init", {}),
         }
-        emit(init)
+        if not scenario.get("no_init"):
+            emit(init)
         if scenario.get("hang_child"):
             # Petit-enfant qui hérite du tube de sortie : seul l'arbre entier tué libère la lecture.
             child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(3600)"])
