@@ -8,6 +8,7 @@ autre fil que le lecteur du flux.
 
 from __future__ import annotations
 
+import base64
 import math
 import re
 import threading
@@ -35,6 +36,7 @@ from nn_weight_writing.journal.schema import (
 from nn_weight_writing.journal.writer import JournalWriter
 from nn_weight_writing.network import io as netio
 from nn_weight_writing.network.layers import forward
+from nn_weight_writing.providers.types import ImagePart
 from nn_weight_writing.sandbox.audit import audit
 from nn_weight_writing.sandbox.filter import Profile
 from nn_weight_writing.session.decompile import SourceNetwork, sandbox_payload
@@ -44,6 +46,7 @@ from nn_weight_writing.session.tools import (
     PREDICTION_FIELD,
     PREDICTION_MAX,
     PREDICTION_MIN,
+    SHOW_EXAMPLES,
     TOOLS_BY_NAME,
     Method,
     argument_errors,
@@ -61,6 +64,7 @@ FROZEN_DIR = "frozen"
 SCRIPT_FILE = "script.py"
 RULES_FILE = "rules.py"
 DETAIL_LIMIT = 2000
+IMAGE_MEDIA_TYPE = "image/png"
 
 
 def model_slug(model: str) -> str:
@@ -140,13 +144,19 @@ class ToolService:
         info: OpenInfo,
         config: ProtocolConfig | None = None,
         source: SourceNetwork | None = None,
+        *,
+        allow_empty: bool = False,
     ) -> None:
         self.run_dir = Path(run_dir)
         self.config = config or load_protocol()
-        self.bundle = read_bundle(self.run_dir / BUNDLE_DIR)
+        # `allow_empty` : jeu `empty_datasets` de la tâche (4-2), paquet vide admis.
+        self.bundle = read_bundle(self.run_dir / BUNDLE_DIR, allow_empty=allow_empty)
         if codec.encoder_id != self.bundle.encoder:
             raise ValueError(f"encodeur {codec.encoder_id} ≠ paquet {self.bundle.encoder}")
         self.codec = codec
+        # Tâche d'images (4-2) : `show_examples` au catalogue ; ses images ne vont qu'au modèle.
+        self.shows_images = getattr(codec, "image_shape", None) is not None
+        self._media: list[ImagePart] = []
         self.method = Method(info.method)
         check_size_target(self.method, info.size_target)
         if (source is None) == (self.method is Method.DECOMPILE):
@@ -242,8 +252,19 @@ class ToolService:
 
     def call(self, tool: str, arguments: object = None) -> dict:
         """Exécute un outil ; tout appel est journalisé (`tool_call`), refus compris."""
+        return self.call_media(tool, arguments)[0]
+
+    def call_media(self, tool: str, arguments: object = None) -> tuple[dict, list[ImagePart]]:
+        """`call`, plus les images à transmettre au modèle (`show_examples`, story 4-2).
+
+        Les images ne sont jamais journalisées : `tool_call` ne porte que les identifiants des
+        exemples (licence MNIST, option B du constat 1-4).
+        """
         with self._lock:
-            return self._call(tool, arguments)
+            self._media = []
+            result = self._call(tool, arguments)
+            media, self._media = self._media, []
+            return result, media
 
     def _call(self, tool: str, arguments: object) -> dict:
         arguments = {} if arguments is None else arguments
@@ -301,6 +322,8 @@ class ToolService:
 
     def _dispatch(self, tool: str, arguments: object) -> dict:
         spec = TOOLS_BY_NAME.get(tool) if isinstance(tool, str) else None
+        if self.shows_images and tool == SHOW_EXAMPLES.name:
+            spec = SHOW_EXAMPLES
         if spec is None:
             raise ToolRefusal(RefusalCode.UNKNOWN_TOOL, f"outil inconnu : {tool!r}")
         if tool_family(self.method) not in spec.methods:
@@ -437,6 +460,20 @@ class ToolService:
             raise self._refuse_from_violations(violations)
         self.rules = code
         return {"ok": True}
+
+    def _tool_show_examples(self) -> dict:
+        """Planches des exemples pour le modèle ; le résultat journalisé : identifiants seuls."""
+        examples = self.bundle.examples
+        per_sheet = self.codec.per_sheet
+        self._media = [
+            ImagePart(IMAGE_MEDIA_TYPE, base64.b64encode(png).decode("ascii"))
+            for png in self.codec.sheets([e.raw for e in examples])
+        ]
+        listed = [
+            {"id": e.id, "sheet": i // per_sheet + 1, "position": i % per_sheet + 1}
+            for i, e in enumerate(examples)
+        ]
+        return {"examples": listed, "sheets": len(self._media)}
 
     def _tool_run_on_examples(self) -> dict:
         if self.passes_used >= self.pass_budget:
@@ -605,6 +642,8 @@ class ToolService:
         weights = self._current_weights()
         if self.manifest is None or weights is None:
             return False, [], "aucun réseau complet"
+        if not ids:
+            return True, [], None  # jeu sans exemple (`noexamples`, 4-2) : rien à exécuter
         x = self._encoded_inputs()
         n_in = self.manifest["layers"][0]["in"]
         if x.ndim != 2 or x.shape[1] != n_in:

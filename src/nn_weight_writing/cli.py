@@ -148,9 +148,53 @@ def _datagen_legal(args: argparse.Namespace) -> int:
     return 0
 
 
+# --- 4-2 : MNIST (lot 2) et ligne de base centroïde ---------------------------------------------
+
+
+def _datagen_mnist(args: argparse.Namespace) -> int:
+    from nn_weight_writing.datasets.mnist import DEFAULT_CACHE, generate
+
+    if args.n is not None or args.n_heldout is not None:
+        print("datagen mnist : tailles fixées, --n et --n-heldout refusés", file=sys.stderr)
+        return 2
+    cache = Path(args.cache) if args.cache else DEFAULT_CACHE
+    try:
+        paths = generate(seed=args.seed, root=Path(args.root), cache_dir=cache)
+    except (FileExistsError, ValueError, OSError) as exc:
+        print(f"datagen refusé : {exc}", file=sys.stderr)
+        return 1
+    for path in paths:
+        print(path)
+    return 0
+
+
+def _centroid(args: argparse.Namespace) -> int:
+    from nn_weight_writing.baselines.centroid import run_centroid
+
+    try:
+        run_dir = run_centroid(
+            args.task,
+            Path(args.data),
+            n=args.n,
+            seed=args.seed,
+            runs_root=Path(args.runs_root),
+            lot=args.lot,
+        )
+    except (FileExistsError, ValueError) as exc:
+        print(f"centroïde refusé : {exc}", file=sys.stderr)
+        return 1
+    print(run_dir)
+    return 0
+
+
+# --- fin 4-2 ---
+
+
 def _datagen(args: argparse.Namespace) -> int:
     if args.task == "legal":
         return _datagen_legal(args)
+    if args.task == "mnist":
+        return _datagen_mnist(args)
     from nn_weight_writing.datasets.toy import generate
     from nn_weight_writing.tasks.toy import TASKS
 
@@ -458,7 +502,21 @@ def _publish_rules(root: Path, config: str | None, env_file: str | None):
             f"raw réservés contrôlés : {reserved.count} ; sautés (moins de 12 caractères) : "
             f"{reserved.skipped}"
         )
-    rules = Rules(secrets, reserved, frozenset(settings.r_tasks), settings.r_republish)
+    # Revue 4-2 : tâches d'images (aucun code publié) et contrôle de recopie de leurs séances.
+    from nn_weight_writing.sandbox.audit import published_copies
+    from nn_weight_writing.tasks.registry import TASKS
+
+    image_tasks = frozenset(
+        name for name, spec in TASKS.items() if getattr(spec.codec, "image_shape", None)
+    )
+    rules = Rules(
+        secrets,
+        reserved,
+        frozenset(settings.r_tasks),
+        settings.r_republish,
+        image_tasks=image_tasks,
+        copy_check=published_copies,
+    )
     return rules
 
 
@@ -507,6 +565,8 @@ def _publish(args: argparse.Namespace) -> int:
     )
     print(f"archive de R : {result.r_status}")
     print(f"ignorés : {len(result.ignored)}")
+    for line in result.withheld:
+        print(f"séance non publiée : {line}")
     print("data/ hors r_tasks et heldout/ : hors archives (collecte de 1-12a non publiée, Q11)")
     if args.dry_run:
         for name in sorted(result.runs):
@@ -564,17 +624,28 @@ def build_parser() -> argparse.ArgumentParser:
     datagen = sub.add_parser(
         "datagen", help="génère les jeux jouet ou ceux de S et S-réservé (AD-16)"
     )
-    datagen.add_argument("task", choices=["parity", "compare", "automaton", "all", "legal"])
+    datagen.add_argument(
+        "task", choices=["parity", "compare", "automaton", "all", "legal", "mnist"]
+    )
     datagen.add_argument("--seed", type=int, required=True, help="graine explicite")
     datagen.add_argument("--n", type=int, default=None, help="jouet : jeu de séance (256)")
     datagen.add_argument("--n-heldout", type=int, default=None, help="jouet : jeu réservé (400)")
     datagen.add_argument("--root", default=".", help="racine de data/ et heldout/")
+    datagen.add_argument("--cache", help="mnist : cache des fichiers IDX, hors dépôt")
     datagen.set_defaults(handler=_datagen)
     train = sub.add_parser("train", help="témoin C : entraîne l'architecture de référence")
     train.add_argument(
         "task",
         # --- 1-13 : legal_r (témoins C et F sur l'entraînement de R) ---
-        choices=["parity", "compare", "automaton", "legal_s", "legal_s_reserved", "legal_r"],
+        choices=[
+            "parity",
+            "compare",
+            "automaton",
+            "legal_s",
+            "legal_s_reserved",
+            "legal_r",
+            "mnist",  # 4-2
+        ],
         # --- fin 1-13 ---
     )
     train.add_argument("--prepared", action="store_true", help="témoin F : entrées préparées")
@@ -584,6 +655,18 @@ def build_parser() -> argparse.ArgumentParser:
     train.add_argument("--lot", default="toy")
     train.add_argument("--runs-root", default="runs")
     train.set_defaults(handler=_train)
+    # --- 4-2 ---
+    centroid = sub.add_parser("centroid", help="ligne de base : image moyenne par classe")
+    centroid.add_argument("task", choices=["mnist"])
+    centroid.add_argument("--data", required=True, help="data/<task>/train")
+    centroid.add_argument("--n", type=int, required=True, help="nombre d'exemples étiquetés")
+    centroid.add_argument(
+        "--seed", type=int, default=0, help="nomme le dossier ; les N premiers, comme C"
+    )
+    centroid.add_argument("--lot", default="2")
+    centroid.add_argument("--runs-root", default="runs")
+    centroid.set_defaults(handler=_centroid)
+    # --- fin 4-2 ---
     retrain = sub.add_parser(
         "retrain", help="C « même réseau » : réentraîne l'architecture gelée d'une séance"
     )

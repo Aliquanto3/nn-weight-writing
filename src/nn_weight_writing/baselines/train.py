@@ -30,6 +30,8 @@ from nn_weight_writing.network.io import MANIFEST_NAME, WEIGHTS_NAME, sha256_fil
 from nn_weight_writing.tasks.io import read_examples
 from nn_weight_writing.tasks.legal import TASKS as LEGAL_TASKS
 from nn_weight_writing.tasks.legal.task import LegalTask
+from nn_weight_writing.tasks.mnist import TASKS as MNIST_TASKS
+from nn_weight_writing.tasks.mnist import MnistTask
 from nn_weight_writing.tasks.toy import TASKS as TOY_TASKS
 from nn_weight_writing.tasks.toy import ToyTask
 
@@ -40,7 +42,7 @@ INITS = ("random", "written")  # départ de `retrain` ; « written » = méthode
 SAMPLES = ("first", "seeded")  # exemples : les N premiers, ou N tirés selon la graine (lot 7)
 HELDOUT_DIR = "heldout"  # AD-12 : jamais lu pour entraîner (protocole-ecriture.md)
 
-AnyTask = ToyTask | LegalTask
+AnyTask = ToyTask | LegalTask | MnistTask
 
 
 @dataclass(frozen=True)
@@ -59,7 +61,10 @@ def get_task(name: str) -> AnyTask:
         return TOY_TASKS[name]
     if name in LEGAL_TASKS:
         return LEGAL_TASKS[name]
-    raise KeyError(f"tâche inconnue : {name!r} (connues : {sorted([*TOY_TASKS, *LEGAL_TASKS])})")
+    if name in MNIST_TASKS:  # lot 2 (4-2)
+        return MNIST_TASKS[name]
+    known = sorted([*TOY_TASKS, *LEGAL_TASKS, *MNIST_TASKS])
+    raise KeyError(f"tâche inconnue : {name!r} (connues : {known})")
 
 
 def load_train_config(task: str, path: Path | None = None) -> TrainConfig:
