@@ -1,0 +1,59 @@
+# Lot 2 : MNIST dans les conditions de Goworek et al. (arXiv 2611.21449 § 3.1), story 4-2, piste 2.
+# Pré-enregistrement commité avant la première séance et avant toute mesure des témoins.
+# Prédictions de l'expérimentateur écrites le 2026-12-20 : Goworek mesure 49,6 % en moyenne pour un
+# réseau 784 → 32 → 32 → 10 écrit en une réponse sans outil ni image (GPT-6 Astra), contre 82,0 %
+# pour l'image moyenne de chaque chiffre et 96,7 % pour le même réseau entraîné sur 60 000 images.
+# Nos séances montrent 100 images non annotées (planches PNG) et comptent les passes.
+
+[lot]
+id = 2
+title = "MNIST : réseau écrit contre image moyenne et entraînement (conditions de Goworek)"
+cap_usd = 10.0
+
+[thresholds]
+reference_goworek_written = 49.6     # moyenne de 3 essais, une réponse, sans outil ni image
+reference_goworek_centroid = 82.0    # image moyenne de chaque chiffre, 60 000 exemples
+reference_goworek_trained = 96.7     # même réseau entraîné sur 60 000 images
+effet_min_points = 5.0
+hypothesis = "l'écriture cale sur le perceptif : moyenne(A-programme, session) < centroïde à N = 64 - 5 points"
+architecture = "784 -> 32 -> 32 -> 10 visée (taille 1e4, fenêtre [3 162 ; 31 623])"
+
+[[case]]
+id = "M-Aprog-1e4"
+task = "mnist"
+dataset = "session"
+method = "A-program"
+model = "sonnet-5.5"
+size = 10000
+attempts = 3
+predicted_accuracy = 55
+
+[[case]]
+id = "M-Alit-1e4"
+task = "mnist"
+dataset = "session"
+method = "A-literal"
+model = "sonnet-5.5"
+size = 10000
+attempts = 3
+predicted_accuracy = 30
+
+[[case]]
+id = "M-B"
+task = "mnist"
+dataset = "session"
+method = "B"
+model = "sonnet-5.5"
+attempts = 3
+predicted_accuracy = 60
+
+[[case]]
+id = "M-Aprog-1e4-noex-p0"
+task = "mnist"
+dataset = "noexamples"
+method = "A-program"
+model = "sonnet-5.5"
+size = 10000
+attempts = 3
+pass_budget = 0
+predicted_accuracy = 45
