@@ -108,3 +108,82 @@ def test_pricing_cache_write_1h_optional_and_priced_apart(tmp_path):
     )
     with pytest.raises(ValueError, match="cache_write_1h invalide"):
         load_pricing(path)
+
+
+# --- fichiers de lot (4-1) ----------------------------------------------------------------------
+
+
+def test_lot_file_read(tmp_path):
+    from conftest import LOT_MODELS, write_lot_file
+
+    from nn_weight_writing.config import load_lot
+
+    path = write_lot_file(tmp_path)
+    lot = load_lot(9, tmp_path, LOT_MODELS)
+    assert (lot.id, lot.title, lot.cap_usd) == (9, "Lot de test", 15.0)
+    assert lot.thresholds == {"min_gain_pp": 5.0, "note": "seuil de test"}
+    assert lot.sha256 == hashlib.sha256(path.read_bytes()).hexdigest()
+    zero, literal = lot.cases
+    assert (zero.id, zero.task, zero.dataset, zero.method, zero.model) == (
+        "toy-B-p0",
+        "toy",
+        "toy",
+        "B",
+        "sonnet-5.5",
+    )
+    assert (zero.size, zero.attempts, zero.pass_budget, zero.predicted_accuracy) == (
+        None,
+        2,
+        0,
+        80.0,
+    )
+    assert (literal.size, literal.pass_budget, literal.predicted_accuracy) == (10000, None, 65.0)
+    protocol = load_protocol()
+    assert zero.effective_pass_budget(protocol) == 0
+    assert literal.effective_pass_budget(protocol) == 20
+    assert lot.case("toy-Alit-1e4") is literal and lot.case("absent") is None
+
+
+def test_lot_without_file_is_none(tmp_path):
+    from nn_weight_writing.config import LOTS_DIR, load_lot
+
+    assert load_lot(9, tmp_path) is None
+    assert load_lot(1) is None  # le lot 1 (jouet) n'a pas de fichier
+    assert not list(LOTS_DIR.glob("lot-*.toml"))  # aucun fichier de lot réel dans cette story
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "field"),
+    [
+        ('id = "toy-Alit-1e4"', 'id = "toy-B-p0"', "toy-B-p0' en double"),
+        ("pass_budget = 0", "pass_budget = -1", "pass_budget"),
+        ("predicted_accuracy = 80.0", "predicted_accuracy = 100.5", "predicted_accuracy"),
+        ("predicted_accuracy = 65", "predicted_accuracy = -1", "predicted_accuracy"),
+        ("predicted_accuracy = 80.0", 'predicted_accuracy = "80"', "predicted_accuracy"),
+        ("id = 9", "id = 8", r"\[lot\]\.id = 8"),
+        ("attempts = 2", "attempts = 0", "attempts"),
+        ('method = "B"', 'method = "C"', "method"),
+        ('model = "sonnet-5.5"', 'model = "gpt-9"', "model"),
+        ("cap_usd = 15.0", "cap_usd = 0", "cap_usd"),
+        ('id = "toy-B-p0"', 'id = "toy B"', "case.id"),
+        ("size = 10000", "size = 10000\nsizes = 1", "champs inconnus"),
+        ("pass_budget = 0", "pass_budget = 21", "pass_budget 21 > 20"),
+        ("cap_usd = 15.0", "cap_usd = 200.5", "cap_usd 200.5 > 200.0"),
+    ],
+)
+def test_invalid_lot_file_names_the_field(tmp_path, old, new, field):
+    from conftest import LOT9, LOT_MODELS, write_lot_file
+
+    from nn_weight_writing.config import load_lot
+
+    assert old in LOT9
+    write_lot_file(tmp_path, LOT9.replace(old, new, 1))
+    with pytest.raises(ValueError, match=field):
+        load_lot(9, tmp_path, LOT_MODELS)
+
+
+def test_protocol_bytes_unchanged():
+    """Le sha256 de protocol.toml figure dans les journaux du lot 1 : octets inchangés."""
+    assert load_protocol().protocol_sha256 == (
+        "0d753121ff3bb3a5b8eccfd603c1775cf6dba8169ded62ed62af06e0104b34f0"
+    )

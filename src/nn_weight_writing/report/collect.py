@@ -108,6 +108,8 @@ class Session:
     flags: dict  # kind -> {"script_runs", "count", "example_ids"}
     native: Evaluation | None
     cross: dict[str, Evaluation]  # "tâche:jeu" -> évaluation
+    # Exactitude attendue par l'agent au gel, en % (lot à fichier, story 4-1) ; sinon `None`.
+    prediction: float | None = None
 
     @property
     def frozen(self) -> bool:
@@ -164,7 +166,7 @@ def _session(run_dir: Path, rel: str, inputs: Inputs) -> Session:
     inputs.read_bytes(run_dir / JOURNAL_FILE, f"{rel}/{JOURNAL_FILE}")  # empreinte
     tmp = list(read_records(run_dir / JOURNAL_FILE))
     opened = next(r for r in tmp if r["type"] == "open")
-    freeze = end = None
+    freeze = end = prediction = None
     costs: dict = dict.fromkeys(COST_FIELDS, 0)
     turns = script_runs = 0
     refusals: list[str] = []
@@ -175,6 +177,8 @@ def _session(run_dir: Path, rel: str, inputs: Inputs) -> Session:
             freeze = record
         elif kind == "end":
             end = record
+        elif kind == "prediction":
+            prediction = float(record["predicted_accuracy"])
         elif kind == "refusal":
             refusals.append(record["code"])
         elif kind == "model_call":
@@ -210,6 +214,7 @@ def _session(run_dir: Path, rel: str, inputs: Inputs) -> Session:
         flags=dict(sorted(flags.items())),
         native=native,
         cross=cross,
+        prediction=prediction,
     )
 
 

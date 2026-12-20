@@ -597,3 +597,39 @@ def test_error_after_freeze_keeps_frozen_and_is_raised(session_env, monkeypatch)
     assert end["type"] == "end" and end["reason"] == "frozen"
     assert end["detail"].startswith("ValueError")
     assert ledger.read(session_env.ledger)[-1].status == "closed"
+
+
+def test_first_request_of_lot_file_session(session_env, monkeypatch):
+    """Lot à fichier (4-1) : prompt avec prédiction et budget 0, freeze avec prédiction."""
+    from conftest import LOT_MODELS, write_lot_file
+
+    from nn_weight_writing.config import load_lot
+
+    write_lot_file(session_env.tmp / "lots")
+    lot = load_lot(9, session_env.tmp / "lots", LOT_MODELS)
+    turns = [
+        {"id": "m1", "usage": {"input_tokens": 10}, "calls": [["submit_rules", {"code": RULES}]]},
+        {
+            "id": "m2",
+            "usage": {"input_tokens": 10},
+            "calls": [["run_on_examples", {}], ["freeze", {"predicted_accuracy": 90}]],
+        },
+    ]
+    capture = scenario(monkeypatch, session_env.tmp, {"turns": turns})
+    outcome = session_env.run(claude_model(), method="B", lot=9, lot_config=lot, case_id="toy-B-p0")
+    seen = json.loads(capture.read_text("utf-8"))
+    assert seen["system_prompt"] == prompt.system_prompt("B", 0, prediction=True)
+    assert seen["system_prompt"] == (outcome.run_dir / "system_prompt.md").read_text("utf-8")
+    assert seen["stdin"] == prompt.task_message(read_bundle(outcome.run_dir / "bundle"))
+    freeze = next(t for t in seen["tools"] if t["name"] == "freeze")
+    assert freeze["input_schema"]["required"] == ["predicted_accuracy"]
+    # Catalogue servi par MCP = catalogue du pilote API pour ce lot (CAP-3, AD-15).
+    assert seen["tools"] == [
+        {"name": t.name, "description": t.description, "input_schema": t.input_schema}
+        for t in catalogue("B", prediction=True)
+    ]
+    assert outcome.reason == "frozen"
+    records = read_journal(outcome.run_dir)
+    types = [r["type"] for r in records]
+    assert "pass" not in types and types.index("prediction") == types.index("freeze") - 1
+    assert records[types.index("prediction")]["predicted_accuracy"] == 90.0

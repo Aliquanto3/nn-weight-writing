@@ -82,6 +82,18 @@ def test_reserve_refuses_known_session_and_unknown_lot(tmp_path, protocol):
         ledger.reserve("s9", 9, 1.0, protocol, path)
 
 
+def test_reserve_uses_lot_file_cap_and_keeps_project_cap(tmp_path, protocol):
+    """Lot à fichier (4-1) : `cap_usd` du fichier remplace le plafond du lot ; projet contrôlé."""
+    path = tmp_path / "ledger.csv"
+    ledger.append(closed("a", 10.0, lot=9), path)
+    ledger.reserve("s1", 9, 5.0, protocol, path, lot_cap_usd=15.0)  # 10 + 5 = 15 : admis
+    with pytest.raises(BudgetRefused, match=r"plafond lot 9 : 10\.000000 facturés"):
+        ledger.reserve("s2", 9, 0.5, protocol, path, lot_cap_usd=15.0)
+    ledger.append(closed("b", 184.0, lot=1), path)
+    with pytest.raises(BudgetRefused, match="plafond projet"):
+        ledger.reserve("s3", 9, 5.0, protocol, path, lot_cap_usd=100.0)
+
+
 def test_parallel_reservations_see_each_other(tmp_path, protocol):
     path = tmp_path / "ledger.csv"
     ledger.append(closed("a", 92.0), path)

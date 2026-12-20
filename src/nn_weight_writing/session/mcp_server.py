@@ -32,7 +32,7 @@ def mcp_tool_name(tool: str) -> str:
 
 
 def build_server(service: ToolService) -> Server:
-    tools = catalogue(service.method)
+    tools = catalogue(service.method, service.requires_prediction)
 
     async def list_tools(ctx, params) -> types.ListToolsResult:
         return types.ListToolsResult(

@@ -65,6 +65,17 @@ def _accuracy(agg: dict) -> str:
     return text
 
 
+def points(value: float | None) -> str:
+    """Valeur déjà en points de % (prévisions, story 4-1), à 1 décimale."""
+    return NONE if value is None else _num(value, 1)
+
+
+def signed_points(value: float | None) -> str:
+    if value is None:
+        return NONE
+    return ("+" if value > 0 else "") + _num(value, 1)
+
+
 def _per_seed(row: dict) -> str:
     parts = []
     for entry in row["per_seed"]:
@@ -101,6 +112,13 @@ def _cases(data: dict) -> str:
         "Drapeaux (séances)",
         "Rejouées (n ; facturé)",
     ]
+    predicted = "predictions" in data
+    if predicted:
+        headers += [
+            "Prévu (protocole)",
+            "Prévu (agent, moy.)",
+            "Écart mesuré − prévu (agent, gelées)",
+        ]
     rows = []
     for c in data["cases"]:
         a, k = c["all_sessions"], c["after_decisions"]
@@ -131,7 +149,54 @@ def _cases(data: dict) -> str:
                 f"{c['replayed']['n']} ; {usd(c['replayed']['billed_sum'])}",
             ]
         )
+        if predicted:
+            p = c["prediction"]
+            rows[-1] += [
+                points(p["protocol_pct"]),
+                points(p["agent_mean_pct"]),
+                signed_points(p["gap_agent_pct"]),
+            ]
     return table(headers, rows)
+
+
+def _predictions(data: dict) -> str:
+    """Section « Prédictions » d'un lot à fichier (story 4-1), en points de %."""
+    pred = data["predictions"]
+    headers = [
+        "Case",
+        "Case(s) du fichier de lot",
+        "Prévu (protocole)",
+        "Prévu (agent, moy. ; n)",
+        "Mesuré (après décisions)",
+        "Écart mesuré − prévu (protocole)",
+        "Écart mesuré − prévu (agent, gelées ; n)",
+    ]
+    rows = [
+        [
+            r["case"],
+            ", ".join(r["case_ids"]),
+            points(r["protocol_pct"]),
+            f"{points(r['agent_mean_pct'])} ; {r['agent_n']}",
+            points(r["measured_pct"]),
+            signed_points(r["gap_protocol_pct"]),
+            f"{signed_points(r['gap_agent_pct'])} ; {r['agent_paired_n']}",
+        ]
+        for r in pred["rows"]
+    ]
+    mae = pred["mae"]
+    lines = [
+        f"Fichier de lot « {pred['title']} », sha256 `{pred['lot_file_sha256']}`. Prévisions et "
+        "mesures en points de pourcentage ; écart = mesuré − prévu. Protocole : contre "
+        "l'exactitude principale (non gelées comptées 0). Agent : écart de chaque séance gelée "
+        "et évaluée à sa propre prédiction, moyenné.\n",
+        table(headers, rows),
+        "Erreur absolue moyenne : protocole "
+        f"{points(mae['protocol']['mae_pct'])} ({mae['protocol']['n']} case(s)) ; agent "
+        f"{points(mae['agent']['mae_pct'])} ({mae['agent']['n']} case(s)).\n",
+        "Seuils du fichier de lot :\n",
+        _bullets([f"{key} = {value!r}" for key, value in sorted(pred["thresholds"].items())]),
+    ]
+    return "\n".join(lines)
 
 
 def _baselines(data: dict) -> str:
@@ -371,6 +436,7 @@ def markdown(data: dict) -> str:
         "porte sur les tentatives gelées évaluées (k/n). Pourcentages à 1 décimale.\n",
         "## 1. Cases\n",
         _cases(data),
+        *(["## 1 bis. Prédictions\n", _predictions(data)] if "predictions" in data else []),
         "## 2. Témoins C et F\n",
         _baselines(data),
         "## 3. C « même réseau »\n",

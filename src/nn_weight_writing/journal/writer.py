@@ -50,6 +50,14 @@ def redact(text: str) -> str:
     return text
 
 
+def _payload(event: Event) -> dict:
+    payload = asdict(event)
+    for name in event.OMIT_IF_NONE:
+        if payload.get(name) is None:
+            payload.pop(name, None)
+    return payload
+
+
 class JournalWriter:
     """Ouvre un journal neuf (jamais un journal existant) et y ajoute des événements."""
 
@@ -65,7 +73,7 @@ class JournalWriter:
             "seq": self.seq,
             "ts": utc_now(),
             "type": event.TYPE,
-            **json_safe(asdict(event)),
+            **json_safe(_payload(event)),
         }
         line = json.dumps(record, ensure_ascii=False, allow_nan=False)
         try:

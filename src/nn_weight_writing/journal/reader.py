@@ -6,7 +6,13 @@ import json
 from collections.abc import Iterator
 from pathlib import Path
 
-from nn_weight_writing.journal.schema import ENVELOPE, EVENT_TYPES, OPTIONAL_FIELDS, event_fields
+from nn_weight_writing.journal.schema import (
+    ENVELOPE,
+    EVENT_TYPES,
+    OPTIONAL_FIELDS,
+    SUPPORTED_SCHEMA_VERSIONS,
+    event_fields,
+)
 
 
 class JournalError(ValueError):
@@ -20,6 +26,10 @@ def read_records(path: Path) -> Iterator[dict]:
             record = json.loads(line)
             if any(key not in record for key in ENVELOPE):
                 raise JournalError(f"ligne {expected} : enveloppe incomplète")
+            if record["schema_version"] not in SUPPORTED_SCHEMA_VERSIONS:
+                raise JournalError(
+                    f"ligne {expected} : schema_version {record['schema_version']!r} non admise"
+                )
             if record["seq"] != expected:
                 raise JournalError(f"ligne {expected} : seq {record['seq']}")
             cls = EVENT_TYPES.get(record["type"])
