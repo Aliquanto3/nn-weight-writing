@@ -106,7 +106,18 @@ SYNCED_ENTRIES = frozenset({"synced", ".trash"})
 TRASH_ENTRY = re.compile(r"\d+-\d+-[0-9a-f]{32}-[A-Za-z0-9]+")
 # Agents intégrés de Claude Code relevés dans l'événement `init` (1-8) ; inutilisables sans outil
 # `Agent`, mais tout autre agent viendrait de l'utilisateur ou d'un plugin.
-BUILTIN_AGENTS = frozenset({"claude", "Explore", "general-purpose", "Plan", "statusline-setup"})
+# `claude-code-guide` et `web-fetch` : intégrés en 2.1.353 (relevé le 2026-12-20, lot 4).
+BUILTIN_AGENTS = frozenset(
+    {
+        "claude",
+        "claude-code-guide",
+        "Explore",
+        "general-purpose",
+        "Plan",
+        "statusline-setup",
+        "web-fetch",
+    }
+)
 # Outils de ressources MCP ajoutés par Claude Code à tout serveur MCP ; le nôtre n'en expose pas.
 MCP_RESOURCE_TOOLS = frozenset({"ListMcpResourcesTool", "ReadMcpResourceTool"})
 USAGE_LIMIT = re.compile(
