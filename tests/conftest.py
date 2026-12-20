@@ -33,6 +33,7 @@ class LenCodec:
     """Encodeur de test : longueur et nombre de chiffres, divisés par 10."""
 
     encoder_id = ENCODER
+    class_ids = ("ok", "err")
 
     def encode(self, raw: object) -> np.ndarray:
         text = str(raw)

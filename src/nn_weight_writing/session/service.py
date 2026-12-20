@@ -119,6 +119,8 @@ class OpenInfo:
     pass_budget: int | None = None
     # Méthode `decompile` (story 4-4) : séance source et empreinte, écrites dans `open`.
     source_run: dict | None = None
+    # Décompilation à l'aveugle (story 4-7) : écrit dans `open` seulement quand c'est vrai.
+    blind: bool = False
 
 
 class ToolRefusal(Exception):
@@ -150,6 +152,9 @@ class ToolService:
         if (source is None) == (self.method is Method.DECOMPILE):
             raise ValueError("réseau source obligatoire pour decompile, interdit sinon")
         self.source = source
+        if info.blind and self.method is not Method.DECOMPILE:
+            raise ValueError("blind réservé à la méthode decompile")
+        self.blind = info.blind
         self._explore_payload: dict | None = None
         self._pass_log = ""
         self.size_target = info.size_target
@@ -219,6 +224,7 @@ class ToolService:
                 lot_file_sha256=info.lot_file_sha256,
                 case_id=info.case_id,
                 source_run=None if source is None else source.record,
+                blind=True if info.blind else None,
             )
         )
 
@@ -570,7 +576,9 @@ class ToolService:
         """`decompile` : poids, manifeste et codec du réseau source, calculés une seule fois."""
         if self._explore_payload is None:
             raws = [e.raw for e in self.bundle.examples]
-            self._explore_payload = sandbox_payload(self.source, self.codec.encode, raws)
+            self._explore_payload = sandbox_payload(
+                self.source, self.codec.encode, raws, blind=self.blind
+            )
         return self._explore_payload
 
     def _execute(self, explore: bool = False) -> tuple[bool, list, str | None]:

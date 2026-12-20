@@ -151,6 +151,7 @@ def run_session(
             )
     elif case_id is not None:
         raise ValueError(f"lot {lot} sans fichier : pas de case")
+    blind = case is not None and case.blind
     lot_runs_dir = Path(runs_dir or RUNS_DIR) / str(lot)
     if case is not None and (done := frozen_case_session(lot_runs_dir, case.id, attempt)):
         raise CaseAlreadyFrozen(
@@ -176,7 +177,7 @@ def run_session(
             vocabulary=list(task.vocabulary),
         )
         system = prompt.system_prompt(
-            method, pass_budget, size_target, prediction=lot_config is not None
+            method, pass_budget, size_target, prediction=lot_config is not None, blind=blind
         )
         system_path = run_dir / prompt.SYSTEM_PROMPT_FILE
         system_path.write_bytes(system.encode("utf-8"))
@@ -208,9 +209,12 @@ def run_session(
             case_id=None if case is None else case.id,
             pass_budget=None if case is None else pass_budget,
             source_run=None if source is None else source.record,
+            blind=blind,
         )
         service = ToolService(run_dir, task.codec, info, protocol, source=source)
-        task_text = prompt.task_message(bundle)
+        # Aveugle (story 4-7) : labels = classes du décodeur du réseau, pas le vocabulaire.
+        labels = tuple(task.codec.class_ids) if blind else ()
+        task_text = prompt.task_message(bundle, blind=blind, labels=labels)
         if model.driver == "claude_code":
             ClaudeCodeDriver(
                 model,

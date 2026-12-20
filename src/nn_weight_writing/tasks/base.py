@@ -13,6 +13,11 @@ class Codec(Protocol):
     name: str  # tâche, contrôlée par l'évaluation (1-9 O4)
     encoder_id: str
 
+    @property
+    def class_ids(self) -> tuple[str, ...]:
+        """Labels que renvoie `decode`, dans l'ordre des sorties (décompilation aveugle, 4-7)."""
+        ...
+
     def encode(self, raw: object) -> np.ndarray: ...
 
     def decode(self, outputs: np.ndarray) -> object: ...

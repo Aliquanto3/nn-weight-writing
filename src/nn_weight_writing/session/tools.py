@@ -120,9 +120,15 @@ _PREDICTION_DESCRIPTION = (
     "attends sur le jeu d'évaluation réservé, que tu ne vois pas ; elle est journalisée avant "
     "le gel."
 )
+# Décompilation à l'aveugle (story 4-7) : même champ, mais un accord avec le réseau.
+_PREDICTION_DESCRIPTION_BLIND = (
+    " Dans ce lot, predicted_accuracy est obligatoire : l'accord prévu (en %, de 0 à 100) entre "
+    "ton programme et le réseau sur des exemples inédits, que tu ne vois pas ; il est journalisé "
+    "avant le gel."
+)
 
 
-def _with_prediction(tool: ToolSpec) -> ToolSpec:
+def _with_prediction(tool: ToolSpec, blind: bool = False) -> ToolSpec:
     """freeze d'un lot à fichier : `predicted_accuracy` ajouté au schéma et à la description."""
     if tool.name != "freeze":
         return tool
@@ -140,28 +146,35 @@ def _with_prediction(tool: ToolSpec) -> ToolSpec:
     }
     return ToolSpec(
         tool.name,
-        tool.description + _PREDICTION_DESCRIPTION,
+        tool.description + (_PREDICTION_DESCRIPTION_BLIND if blind else _PREDICTION_DESCRIPTION),
         schema,
         tool.methods,
         tool.mutates_production,
     )
 
 
-def tools_for(method: Method | str, prediction: bool = False) -> tuple[ToolSpec, ...]:
+def tools_for(
+    method: Method | str, prediction: bool = False, blind: bool = False
+) -> tuple[ToolSpec, ...]:
     """Le catalogue est le même pour tous ; chaque outil déclare ses méthodes autorisées.
 
-    `prediction` : séance d'un lot à fichier (freeze exige `predicted_accuracy`).
+    `prediction` : séance d'un lot à fichier (freeze exige `predicted_accuracy`) ; `blind`
+    (story 4-7) : cette prédiction est un accord prévu avec le réseau, pas une exactitude.
     """
     family = tool_family(method)
     tools = tuple(tool for tool in TOOLS if family in tool.methods)
-    return tuple(map(_with_prediction, tools)) if prediction else tools
+    if not prediction:
+        return tools
+    return tuple(_with_prediction(tool, blind) for tool in tools)
 
 
-def catalogue(method: Method | str, prediction: bool = False) -> tuple[ToolSchema, ...]:
+def catalogue(
+    method: Method | str, prediction: bool = False, blind: bool = False
+) -> tuple[ToolSchema, ...]:
     """Outils exposés au modèle, identiques pour le pilote API et le serveur MCP (AD-15)."""
     return tuple(
         ToolSchema(tool.name, tool.description, tool.input_schema)
-        for tool in tools_for(method, prediction)
+        for tool in tools_for(method, prediction, blind)
     )
 
 
