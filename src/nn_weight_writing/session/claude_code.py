@@ -404,7 +404,9 @@ class ClaudeCodeDriver:
                 + ", ".join(str(p) for p in memory)
                 + f" ; choisir une autre racine ({CWD_ROOT_ENV})"
             )
-        tools = catalogue(service.method, service.requires_prediction, service.shows_images)
+        tools = catalogue(
+            service.method, service.requires_prediction, service.blind, service.shows_images
+        )
         tool_names = [tool.name for tool in tools]
         stream = _Stream()
         with (
