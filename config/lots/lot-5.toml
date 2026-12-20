@@ -1,0 +1,84 @@
+# Lot 5 : classement MinAtar de weight-space-bench (piste 4, story 4-5), pré-enregistrement.
+# Commité avant tout appel payant. Non lu par `load_lot` : les séances tournent dans le banc
+# (fourche publique Aliquanto3/weight-space-bench, MIT), pas dans le harnais `nnww session`.
+# Licence : MinAtar (GPL-3.0) est chargé depuis PyPI par la fourche ; ce dépôt ne reçoit que le
+# protocole, les scores et le rapport. Prédictions de l'expérimentateur écrites le 2026-12-20,
+# avant tout appel, en connaissant le classement publié du 2026-11-03.
+
+[lot]
+id = 5
+title = "MinAtar (weight-space-bench) : réseaux écrits (A) contre politiques en Python (B), Sonnet 5.5 et Opus 5.5"
+cap_usd = 27.0  # facturé sur OpenRouter ; estimé ~21 $ (A ~10,60 $ au tarif publié, B du même ordre)
+
+[protocol]
+bench = "https://github.com/Aliquanto3/weight-space-bench"
+upstream = "eomcaleb/weight-space-bench @ 7f209cef52c8e1b59aeb2b6409fac2b12097a5e5 (classement du 2026-11-03)"
+fork_commit = "82185dac34ff002b62aff932ad4fdec611202be6"  # branche feat/method-b, revue en 3 passes
+games = ["breakout", "seaquest", "asterix"]
+attempts = 3
+episodes = 1000
+max_steps = 10000
+models = ["anthropic/claude-sonnet-5.5", "anthropic/claude-opus-5.5"]
+reasoning_effort = "high"
+max_output_tokens = 64000
+method_A = "banc tel quel : prompt du papier, réseau 600 -> 32 -> 32 -> 6 à zéro, une réponse, sans outil ni exécution"
+method_B = "mêmes prompt de jeu, message système, modèle, effort et plafond ; sortie : fonction Python policy(obs) -> int, sans état, exécutée en bac à sable ; pas fautif = action du réseau nul de A, tentative nulle si chargement impossible ou budget CPU dépassé"
+score = "normalisé par jeu (0 = réseau nul, 100 = PPO 500 M), médiane des trois jeux, comme le banc"
+commands = [
+  "python -m weight_space_bench run claude-sonnet-5.5",
+  "python -m weight_space_bench run claude-opus-5.5",
+  "python -m weight_space_bench policy run claude-sonnet-5.5",
+  "python -m weight_space_bench policy run claude-opus-5.5",
+]
+order = "A puis B ; arrêt si le coût cumulé relevé dépasse cap_usd"
+excluded = "réponses tronquées au plafond de 64 k comptées comme réseau ou politique nulle, gardées telles quelles (règle du banc)"
+
+[thresholds]
+effect_min_points = 10.0  # B « bat » A pour un modèle si son score dépasse celui de A d'au moins 10 points
+replication_tolerance_points = 15.0  # écart à notre propre A toléré avant de signaler un écart au classement publié
+
+[published]  # classement du 2026-11-03, méthode A, scores normalisés (Breakout / Seaquest / Asterix bruts)
+sonnet_5_5 = { score = 23.2, breakout = 6.6, seaquest = 1.0, asterix = 13.2, cost_usd = 2.28 }
+opus_5_5 = { score = 48.5, breakout = 17.5, seaquest = 2.9, asterix = 27.0, cost_usd = 8.32 }
+
+# Prédictions de l'expérimentateur : score normalisé (médiane des trois jeux).
+[[prediction]]
+method = "A"
+model = "claude-sonnet-5.5"
+score = 20.0
+
+[[prediction]]
+method = "A"
+model = "claude-opus-5.5"
+score = 40.0
+
+[[prediction]]
+method = "B"
+model = "claude-sonnet-5.5"
+score = 45.0
+
+[[prediction]]
+method = "B"
+model = "claude-opus-5.5"
+score = 60.0
+
+# Hypothèse principale : pour chaque modèle, la politique écrite en Python (B) dépasse le réseau
+# écrit (A) d'au moins 10 points, comme sur la tâche juridique S (B 99 % contre A 86 à 95 %).
+# Secondaire : nos scores A restent à moins de 15 points du classement publié.
+# Pas de prédiction de l'agent : le prompt du banc ne peut pas en demander une sans changer A.
+
+# Amendement 1 (2026-12-20, avant toute nouvelle réponse) : crédit OpenRouter épuisé après 12
+# réponses (A Sonnet 9/9, A Opus 3/9 ; 5,07 $ facturés ; B 0/18, refusées avant traitement).
+# Décision d'Anaël : les modèles Claude passent par l'API Anthropic en direct (tokens inclus à
+# son abonnement). Pour un lot homogène, les 36 réponses sont refaites par l'API Anthropic ;
+# les 12 réponses OpenRouter sont gardées telles quelles, comme point de comparaison entre
+# fournisseurs, jamais mélangées aux scores du lot.
+[amendment_1]
+provider = "anthropic"  # API Messages, SDK officiel, en streaming
+models = ["claude-sonnet-5-5", "claude-opus-5-5"]
+bench_entries = ["claude-sonnet-5.5-anthropic", "claude-opus-5.5-anthropic"]  # config/models.toml de la fourche
+effort = "output_config.effort = high (pensée adaptative, comptée dans max_tokens = 64 000)"
+cost = "équivalent calculé depuis usage au tarif Anthropic (Opus 4 $ / 20 $, Sonnet 2 $ / 10 $ par Mtok) ; plafond cap_usd = 27 $ appliqué à cet équivalent"
+fork_commit = "44ddc8ff55567837c97d83cf5d1965f1f9817ac3"
+openrouter_partial = { billed_usd = 5.07, replies = 12, sonnet_A_score = 9.3, opus_A = "3/9 (Breakout 41,1 ; 2 tronquées à 64 k)" }
+predictions = "inchangées"

@@ -1,0 +1,5 @@
+rank,model,lab,method,score,breakout_raw,breakout_best,breakout_norm,seaquest_raw,seaquest_best,seaquest_norm,asterix_raw,asterix_best,asterix_norm,null_attempts,faulty_steps,policy_steps,effort,cost_usd,replies,in_tokens,out_tokens,excluded
+1,Claude Opus 5.5 (API Anthropic),Anthropic,B,104.51,375.534,707.236,15.1211,39.448,49.21,0.4432,57.671,90.878,1.0451,0,0,19238696,high,5.8789,9,39945,285957,
+2,Claude Sonnet 5.5 (API Anthropic),Anthropic,B,48.64,100.13,194.037,4.0157,23.913,33.201,0.2683,27.102,28.936,0.4864,0,11592,18757196,high,1.7186,9,39945,163867,
+,Claude Opus 5.5,Anthropic,B,,,,,,,,,,,0,0,0,,0.0,0,0,0,incomplete (0/3 attempts scored on breakout)
+,Claude Sonnet 5.5,Anthropic,B,,,,,,,,,,,0,0,0,,0.0,0,0,0,incomplete (0/3 attempts scored on breakout)
