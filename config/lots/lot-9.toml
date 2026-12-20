@@ -1,0 +1,51 @@
+# Lot 9 : méthode E à affinage doux (taux d'apprentissage 0,001), pré-enregistrement.
+# Décidé par Anaël le 2026-12-20 après le lot 7 (docs/experiences/4-6-methode-e.md) : à 0,01,
+# l'affinage a fait tomber A-programme de 93,1 à 62,6 % (N = 64). Commité avant le premier
+# `scripts/methode_e.py run --lot 9`. Non lu par `load_lot` (méthode hors séance), comme lot-7.
+# Prédictions de l'expérimentateur écrites le 2026-12-20, avant toute mesure du lot 9, en
+# connaissant les résultats du lot 7.
+
+[lot]
+id = 9
+title = "Méthode E à affinage doux : réseaux écrits affinés à lr 0,001 contre départ aléatoire (tâche S)"
+cap_usd = 0.0  # aucun appel de modèle : entraînements locaux seulement
+
+[protocol]
+task = "legal_s"
+sources = "les 8 réseaux gelés du lot 1, mêmes que le lot 7 : A-programme 10^5 (Sonnet t1-t3, Fable t1), A-littéral 10^4 (Sonnet t1-t3, Fable t1)"
+arms = ["written", "random"]  # même architecture, même tirage d'exemples à graine égale
+sizes = [64, 256, 1024, 8192]
+seeds = [0, 1, 2, 3, 4]
+sample = "seeded"
+train_config = "config/train-lot9.toml"  # legal_s du lot 1 (adam, 100 époques, lot 64), lr 0,001
+command = "uv run --group train python scripts/methode_e.py run --lot 9 --config config/train-lot9.toml --table docs/experiences/1-10-s-sonnet.md --runs-from <runs/1 des séances> --root <racine du lot 1>"
+evaluation = "heldout/legal_s/eval (4 000 exemples), après gel, jamais pendant l'entraînement"
+only_change = "taux d'apprentissage 0,01 -> 0,001 ; tout le reste comme le lot 7"
+
+[thresholds]
+failure_below = 0.90
+effect_min_points = 5.0
+reliability_rule = "taux d'échec avec intervalle de Wilson à 95 %, par réseau de départ et par N"
+
+# Prédictions de l'expérimentateur : exactitude moyenne (%) et taux d'échec (sous 90 %).
+[[prediction]]
+arm = "random"
+mean = { n64 = 51, n256 = 53, n1024 = 58, n8192 = 80 }
+failure_rate = { n64 = 1.0, n256 = 1.0, n1024 = 1.0, n8192 = 1.0 }
+
+[[prediction]]
+arm = "written"
+source = "A-programme 10^5"
+mean = { n64 = 88, n256 = 88, n1024 = 88, n8192 = 91 }
+failure_rate = { n64 = 0.5, n256 = 0.5, n1024 = 0.45, n8192 = 0.35 }
+
+[[prediction]]
+arm = "written"
+source = "A-littéral 10^4"
+mean = { n64 = 64, n256 = 65, n1024 = 67, n8192 = 86 }
+failure_rate = { n64 = 0.8, n256 = 0.8, n1024 = 0.8, n8192 = 0.6 }
+
+# Hypothèse principale : à lr 0,001, l'affinage garde l'essentiel du départ écrit. E sur
+# A-programme reste au-dessus du départ écrit moins 5 points (93,1 - 5 = 88,1 %) en moyenne à
+# N <= 1 024, et dépasse l'affinage à 0,01 du lot 7 d'au moins 5 points à tout N <= 1 024.
+# Secondaire : E >= aléatoire (lr 0,001) + 5 points à N <= 1 024 pour les deux familles.
