@@ -32,7 +32,9 @@ def mcp_tool_name(tool: str) -> str:
 
 
 def build_server(service: ToolService) -> Server:
-    tools = catalogue(service.method, service.requires_prediction)
+    tools = catalogue(
+        service.method, service.requires_prediction, service.blind, service.shows_images
+    )
 
     async def list_tools(ctx, params) -> types.ListToolsResult:
         return types.ListToolsResult(
@@ -43,9 +45,17 @@ def build_server(service: ToolService) -> Server:
         )
 
     async def call_tool(ctx, params) -> types.CallToolResult:
-        result = await anyio.to_thread.run_sync(service.call, params.name, params.arguments)
+        result, images = await anyio.to_thread.run_sync(
+            service.call_media, params.name, params.arguments
+        )
         text = json.dumps(json_safe(result), ensure_ascii=False)
-        return types.CallToolResult(content=[types.TextContent(type="text", text=text)])
+        content: list = [types.TextContent(type="text", text=text)]
+        # Images de `show_examples` (4-2) : au modèle seulement, jamais au journal.
+        content += [
+            types.ImageContent(type="image", data=image.data_b64, mime_type=image.media_type)
+            for image in images
+        ]
+        return types.CallToolResult(content=content)
 
     return Server(SERVER_NAME, on_list_tools=list_tools, on_call_tool=call_tool)
 

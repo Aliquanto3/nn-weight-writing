@@ -196,7 +196,7 @@ def load_publish(path: Path | None = None) -> PublishConfig:
 # --- fichiers de lot (story 4-1 : pré-enregistrement, prédiction scellée) -----------------------
 
 LOTS_DIR = CONFIG_DIR / "lots"
-LOT_METHODS = frozenset({"A-program", "A-literal", "B"})
+LOT_METHODS = frozenset({"A-program", "A-literal", "B", "decompile"})
 _CASE_ID = re.compile(r"[A-Za-z0-9._-]+")
 
 
@@ -213,6 +213,10 @@ class LotCase:
     predicted_accuracy: float
     size: int | None = None
     pass_budget: int | None = None
+    # Méthode `decompile` (story 4-4) : nom du dossier de la séance source, sans chemin.
+    source_run: str | None = None
+    # Décompilation à l'aveugle (story 4-7) : sans description de tâche ni du vocabulaire.
+    blind: bool = False
 
     def effective_pass_budget(self, protocol: ProtocolConfig) -> int:
         return protocol.pass_budget if self.pass_budget is None else self.pass_budget
@@ -277,10 +281,24 @@ def _lot_case(entry: object, where: str, models: dict | None) -> LotCase:
         "attempts",
         "pass_budget",
         "predicted_accuracy",
+        "source_run",
+        "blind",
     }
     unknown = sorted(set(entry) - known)
     if unknown:
         raise ValueError(f"{where} : champs inconnus {unknown}")
+    source_run = entry.get("source_run")
+    if method == "decompile":
+        source_run = _lot_str(entry, "source_run", where)
+        if not _CASE_ID.fullmatch(source_run) or source_run.strip(".") == "":
+            raise ValueError(f"{where} : source_run doit être un nom de dossier, sans chemin")
+    elif source_run is not None:
+        raise ValueError(f"{where} : source_run réservé à la méthode decompile")
+    blind = entry.get("blind", False)
+    if not isinstance(blind, bool):
+        raise ValueError(f"{where} : blind doit être un booléen")
+    if blind and method != "decompile":
+        raise ValueError(f"{where} : blind réservé à la méthode decompile")
     return LotCase(
         id=case_id,
         task=_lot_str(entry, "task", where),
@@ -291,6 +309,8 @@ def _lot_case(entry: object, where: str, models: dict | None) -> LotCase:
         predicted_accuracy=float(prediction),
         size=_lot_int(entry, "size", where, 1) if "size" in entry else None,
         pass_budget=_lot_int(entry, "pass_budget", where, 0) if "pass_budget" in entry else None,
+        source_run=source_run,
+        blind=blind,
     )
 
 

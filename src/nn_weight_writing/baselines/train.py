@@ -8,6 +8,7 @@ l'architecture gelée d'une séance depuis des poids aléatoires (C « même ré
 
 from __future__ import annotations
 
+import hashlib
 import json
 import tomllib
 from collections.abc import Callable
@@ -25,19 +26,23 @@ from nn_weight_writing.config import CONFIG_DIR
 from nn_weight_writing.evaluation.labels import read_labels
 from nn_weight_writing.evaluation.score import check_alignment, run_task
 from nn_weight_writing.evaluation.verify import FROZEN_DIR, evaluate, verify_frozen
-from nn_weight_writing.network.io import MANIFEST_NAME, sha256_file
+from nn_weight_writing.network.io import MANIFEST_NAME, WEIGHTS_NAME, sha256_file
 from nn_weight_writing.tasks.io import read_examples
 from nn_weight_writing.tasks.legal import TASKS as LEGAL_TASKS
 from nn_weight_writing.tasks.legal.task import LegalTask
+from nn_weight_writing.tasks.mnist import TASKS as MNIST_TASKS
+from nn_weight_writing.tasks.mnist import MnistTask
 from nn_weight_writing.tasks.toy import TASKS as TOY_TASKS
 from nn_weight_writing.tasks.toy import ToyTask
 
 TRAIN_PATH = CONFIG_DIR / "train.toml"
 BASELINE = "C"
 BASELINE_PREPARED = "F"  # C avec entrées préparées (CAP-7)
+INITS = ("random", "written")  # départ de `retrain` ; « written » = méthode E
+SAMPLES = ("first", "seeded")  # exemples : les N premiers, ou N tirés selon la graine (lot 7)
 HELDOUT_DIR = "heldout"  # AD-12 : jamais lu pour entraîner (protocole-ecriture.md)
 
-AnyTask = ToyTask | LegalTask
+AnyTask = ToyTask | LegalTask | MnistTask
 
 
 @dataclass(frozen=True)
@@ -56,7 +61,10 @@ def get_task(name: str) -> AnyTask:
         return TOY_TASKS[name]
     if name in LEGAL_TASKS:
         return LEGAL_TASKS[name]
-    raise KeyError(f"tâche inconnue : {name!r} (connues : {sorted([*TOY_TASKS, *LEGAL_TASKS])})")
+    if name in MNIST_TASKS:  # lot 2 (4-2)
+        return MNIST_TASKS[name]
+    known = sorted([*TOY_TASKS, *LEGAL_TASKS, *MNIST_TASKS])
+    raise KeyError(f"tâche inconnue : {name!r} (connues : {known})")
 
 
 def load_train_config(task: str, path: Path | None = None) -> TrainConfig:
@@ -123,8 +131,12 @@ def train_network(
     seed: int,
     *,
     on_epoch: Callable[[int, nn.Module], None] | None = None,
+    init_weights: dict[str, np.ndarray] | None = None,
 ) -> dict[str, np.ndarray]:
     """Entraîne depuis des poids aléatoires (graine `seed`), entropie croisée, Adam, CPU.
+
+    `init_weights` : poids de départ (méthode E) à la place de l'initialisation aléatoire ; la
+    graine ne règle alors que l'ordre des exemples.
 
     `on_epoch(époque, module)` après chaque époque (choix du nombre d'époques sur une validation
     tirée du jeu d'entraînement, `scripts/choix_epoques.py`) ; il ne doit pas modifier le module.
@@ -132,6 +144,8 @@ def train_network(
     torch.manual_seed(seed)
     generator = torch.Generator().manual_seed(seed)
     module = torch_layers.build_module(manifest)
+    if init_weights is not None:
+        torch_layers.load_weights(module, init_weights)
     optimizer = torch.optim.Adam(module.parameters(), lr=config.learning_rate)
     loss_fn = nn.CrossEntropyLoss()
     x = torch.from_numpy(np.ascontiguousarray(inputs, dtype=np.float32))
@@ -170,7 +184,11 @@ def _fit_and_freeze(
     baseline: str,
     config: TrainConfig,
     extra: dict | None = None,
+    init_weights: dict[str, np.ndarray] | None = None,
+    sample: str = "first",
 ) -> Path:
+    if sample not in SAMPLES:
+        raise ValueError(f"sample {sample!r} inconnu (attendu : {SAMPLES})")
     task = get_task(task_name)
     data_dir = Path(data_dir)
     if HELDOUT_DIR in data_dir.resolve().parts:
@@ -182,17 +200,30 @@ def _fit_and_freeze(
     if not 1 <= n <= len(examples):
         raise ValueError(f"n={n} hors de 1..{len(examples)} (taille du jeu {data_dir})")
     encode = _encode_for(task, manifest["encoder"])
-    chosen = examples[:n]
+    extra = dict(extra or {})
+    if sample == "seeded":
+        # Tirage sans remise fonction de (graine, N) seulement : identique pour E et aléatoire à
+        # graine égale (appariement) ; l'ordre des lots suit aussi la graine (`train_network`).
+        picked = np.sort(np.random.default_rng(seed).choice(len(examples), size=n, replace=False))
+        chosen = [examples[int(i)] for i in picked]
+        extra["sample"] = {
+            "mode": "seeded",
+            "seed": seed,
+            "n": n,
+            "indices_sha256": hashlib.sha256(picked.astype("<i8").tobytes()).hexdigest(),
+        }
+    else:
+        chosen = examples[:n]
     inputs = np.stack([encode(e.raw) for e in chosen])
     index = {cid: i for i, cid in enumerate(task.class_ids)}
     targets = np.array([index[labels[e.id].label] for e in chosen], dtype=np.int64)
-    weights = train_network(manifest, inputs, targets, config, seed)
+    weights = train_network(manifest, inputs, targets, config, seed, init_weights=init_weights)
     dataset = {
         "path": "/".join(data_dir.resolve().parts[-3:]),
         "files": {
             name: sha256_file(data_dir / name) for name in ("examples.jsonl", "labels.jsonl")
         },
-        **(extra or {}),
+        **extra,
     }
     freeze_run(
         run_dir,
@@ -249,14 +280,22 @@ def retrain(
     runs_root: Path,
     lot: str,
     config_path: Path | None = None,
+    init: str = "random",
+    sample: str = "first",
 ) -> Path:
     """C « même réseau » : réentraîne l'architecture gelée d'une séance, poids aléatoires.
 
     Les empreintes de la séance sont vérifiées d'abord ; seul le manifeste est gardé, jamais ses
-    poids. Dossier : `<runs_root>/<lot>/train/<séance>-retrain-n{N}-s{seed}`.
+    poids, sauf avec `init="written"` (méthode E) : l'entraînement part des poids gelés (copie
+    en mémoire, la séance n'est jamais écrite). Dossier : `<runs_root>/<lot>/train/
+    <séance>-retrain-n{N}-s{seed}` (aléatoire) ou `<séance>-written-n{N}-s{seed}`
+    (`retrain_dir`). `sample="seeded"` (lot 7) : N exemples tirés selon la graine, tirage écrit
+    dans `run.json` (`dataset.sample`) ; défaut `first` : les N premiers (lot 1).
     """
+    if init not in INITS:
+        raise ValueError(f"init {init!r} inconnu (attendu : {INITS})")
     session_dir = Path(session_dir)
-    _, _, tree, _ = verify_frozen(session_dir)
+    _, files, tree, _ = verify_frozen(session_dir)
     task_name = run_task(session_dir)
     if not task_name:
         raise ValueError(f"{session_dir} : tâche de la séance introuvable")
@@ -268,8 +307,13 @@ def retrain(
         "blocks", None
     )  # déclaration de séance (ablation) : le format d'un témoin est fermé
     config = load_train_config(task_name, config_path)
-    run_dir = Path(runs_root) / lot / "train" / f"{session_dir.name}-retrain-n{n}-s{seed}"
+    init_weights = None
     extra = {"retrained_from": {"session": session_dir.name, "tree_sha256": tree}}
+    if init == "written":
+        _, init_weights = network.load(session_dir / FROZEN_DIR)
+        extra["init"] = "written"
+        extra["init_weights_sha256"] = files[WEIGHTS_NAME]
+    run_dir = retrain_dir(runs_root, lot, session_dir.name, init, n, seed)
     return _fit_and_freeze(
         task_name,
         manifest,
@@ -280,4 +324,12 @@ def retrain(
         baseline=BASELINE,
         config=config,
         extra=extra,
+        init_weights=init_weights,
+        sample=sample,
     )
+
+
+def retrain_dir(runs_root: Path, lot: str, session: str, init: str, n: int, seed: int) -> Path:
+    """Dossier d'un réentraînement : `<runs_root>/<lot>/train/<séance>-<retrain|written>-…`."""
+    stem = "written" if init == "written" else "retrain"
+    return Path(runs_root) / lot / "train" / f"{session}-{stem}-n{n}-s{seed}"

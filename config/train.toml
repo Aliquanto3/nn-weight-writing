@@ -39,3 +39,13 @@ n_values = [64, 256, 1024, 8192, 32768]
 hidden = [32]
 epochs = 100
 n_values = [64, 256]
+
+# MNIST (lot 2, story 4-2) : 784 × 32 + 32 + 32 × 32 + 32 + 32 × 10 + 10 = 26 506 paramètres, le
+# réseau de Goworek et al. (§ 3.1). Hyperparamètres par défaut du dépôt (adam, lr 0,01, lots de
+# 64, graines 0–2). `epochs` = 100, fixé le 2026-12-20 avant toute mesure, par la règle déjà
+# suivie pour S (nombre fixe quel que soit N, aucun réglage sur MNIST) : 1 pas par époque à N = 64,
+# 938 à N = 60 000. Contrôle de cohérence attendu à N = 60 000 : 95 à 98 % (Goworek : 96,7 %).
+[tasks.mnist]
+hidden = [32, 32]
+epochs = 100
+n_values = [64, 256, 1024, 8192, 60000]

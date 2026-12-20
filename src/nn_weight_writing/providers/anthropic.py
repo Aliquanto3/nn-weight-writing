@@ -52,10 +52,12 @@ def to_anthropic_messages(messages: tuple[Message, ...]) -> list[dict]:
     out: list[dict] = []
     for message in messages:
         if message.role == "tool":
+            # Résultat avec images (`show_examples`, 4-2) : blocs ; sinon le texte, comme avant.
+            with_images = any(isinstance(part, ImagePart) for part in message.content)
             block = {
                 "type": "tool_result",
                 "tool_use_id": message.tool_call_id,
-                "content": message.text,
+                "content": _blocks(message) if with_images else message.text,
             }
             if out and out[-1]["role"] == "user" and out[-1].get("_tool_results"):
                 out[-1]["content"].append(block)

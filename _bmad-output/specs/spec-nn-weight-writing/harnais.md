@@ -32,6 +32,7 @@ Par le catalogue d'outils unique (AD-15) :
 
 - déclarer l'architecture et écrire les poids (A-littéral, par tranches), soumettre un script générateur (A-programme) ou des règles (B) ;
 - exécuter sa production sur les exemples non annotés, une passe décomptée à chaque appel ; la passe renvoie les sorties, jamais un score (AD-6) ;
+- sur une tâche d'images (MNIST, story 4-2), voir les exemples par `show_examples`, en tête du catalogue et hors passe : planches PNG au modèle par les deux pilotes, identifiants seuls au journal (option B du constat 1-4) ;
 - geler sa production, ce qui clôt la séance ; pour A, le gel exige des blocs qui partitionnent les unités cachées, chacun avec sa règle et des identifiants du vocabulaire visible (AD-8).
 
 Tout le reste est refusé et journalisé avec un code de refus : lecture d'un jeu réservé, gradient, perte, passe au-delà du budget. L'interdit statistique est en partie refusé, en partie audité (section suivante et `protocole-ecriture.md`).

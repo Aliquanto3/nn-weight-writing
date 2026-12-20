@@ -200,6 +200,35 @@ def _fresh_globals(tables, real_builtins):
     return {"__builtins__": _builtins(spaces, real_builtins), "__name__": "agent"}
 
 
+def _tuples(value):
+    """Listes imbriquées en tuples : les poids exposés à l'agent ne se modifient pas."""
+    return tuple(_tuples(item) for item in value) if isinstance(value, list) else value
+
+
+def _decompile_names(spec):
+    """Noms offerts à l'exploration de la méthode `decompile` : WEIGHTS, MANIFEST, encode.
+
+    `encode(raw)` ne connaît que les exemples de la passe (table creuse calculée par le parent) ;
+    la table n'est atteignable que par la fermeture, dont les attributs sont interdits au code.
+    """
+    weights = types.MappingProxyType({k: _tuples(v) for k, v in spec["weights"].items()})
+    table = spec["encodings"]
+    n_inputs = spec["n_inputs"]
+    manifest = json.dumps(spec["manifest"])
+
+    def encode(raw):
+        try:
+            sparse = table[json.dumps(raw, sort_keys=True, ensure_ascii=True)]
+        except KeyError, TypeError, ValueError:
+            raise ValueError("encode ne connaît que les exemples du paquet") from None
+        vector = [0.0] * n_inputs
+        for index, value in sparse:
+            vector[index] = value
+        return vector
+
+    return lambda: {"WEIGHTS": weights, "MANIFEST": json.loads(manifest), "encode": encode}
+
+
 def _describe(exc):
     """Type, message et ligne du code de l'agent, sans module `traceback` (pas de fichiers)."""
     line = 0
@@ -290,8 +319,12 @@ def main():
                 frame["ok"] = True
             else:
                 labels = []
+                names = payload.get("decompile")
+                make_names = _decompile_names(names) if names else None
                 for raw in payload["examples"]:
                     namespace = _fresh_globals(tables, real_builtins)
+                    if make_names:
+                        namespace.update(make_names())
                     try:
                         exec(compiled, namespace)
                         predict = namespace.get("predict")

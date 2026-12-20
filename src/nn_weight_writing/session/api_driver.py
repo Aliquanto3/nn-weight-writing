@@ -103,7 +103,9 @@ class ApiLoopDriver:
         task_text: str,
         max_session_usd: float,
     ) -> tuple[EndReason, str | None]:
-        tools = catalogue(service.method, service.requires_prediction)
+        tools = catalogue(
+            service.method, service.requires_prediction, service.blind, service.shows_images
+        )
         messages: list[Message] = [Message("user", (TextPart(task_text),))]
         sent = 0
         timeout_s = service.config.session_timeout_s
@@ -160,9 +162,11 @@ class ApiLoopDriver:
                 # Claude Code, une fin sans gel (protocole inchangé en cours de lot, revue 1-10).
                 return EndReason.PASS_BUDGET, "l'agent a rendu la main sans geler"
             for call in response.message.tool_calls:
-                result = service.call(call.name, decode_arguments(call.arguments))
+                result, images = service.call_media(call.name, decode_arguments(call.arguments))
                 if service.ended:
                     return EndReason.FROZEN, None
                 text = json.dumps(json_safe(result), ensure_ascii=False)
-                messages.append(Message("tool", (TextPart(text),), tool_call_id=call.id))
+                # Images de `show_examples` (4-2) : journalisées sans leurs données.
+                content = (TextPart(text), *images)
+                messages.append(Message("tool", content, tool_call_id=call.id))
         return EndReason.TURN_LIMIT, f"{service.config.turn_limit} tours"

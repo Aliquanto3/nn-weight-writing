@@ -28,7 +28,9 @@ class Event:
 @dataclass(frozen=True)
 class OpenEvent(Event):
     TYPE: ClassVar[str] = "open"
-    OMIT_IF_NONE: ClassVar[frozenset[str]] = frozenset({"lot_file_sha256", "case_id"})
+    OMIT_IF_NONE: ClassVar[frozenset[str]] = frozenset(
+        {"lot_file_sha256", "case_id", "source_run", "blind"}
+    )
     session_id: str
     task: str
     dataset: str
@@ -54,6 +56,10 @@ class OpenEvent(Event):
     # alors le budget effectif de la case. Omis pour un lot sans fichier.
     lot_file_sha256: str | None = None
     case_id: str | None = None
+    # Méthode `decompile` (story 4-4) : séance source et empreinte d'arbre de son réseau gelé.
+    source_run: dict | None = None
+    # Décompilation à l'aveugle (story 4-7) : présent (true) seulement pour une séance aveugle.
+    blind: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -164,6 +170,8 @@ OPTIONAL_FIELDS = frozenset(
         "call_timeout_s",
         "lot_file_sha256",
         "case_id",
+        "source_run",
+        "blind",
     }
 )
 

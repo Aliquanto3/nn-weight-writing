@@ -1,0 +1,48 @@
+# Lot 7 : méthode E (affinage par gradient des réseaux écrits du lot 1), pré-enregistrement.
+# Commité avant le premier `scripts/methode_e.py run`. Ce fichier n'est pas lu par `load_lot`
+# (méthode hors séance) : il fige le protocole, les seuils et les prédictions de l'expérimentateur.
+# Prédictions écrites le 2026-12-20, avant toute mesure de E, d'après le lot 1 (docs/mesures/lot1.md :
+# C sur legal_s à 51,7 / 55,4 / 62,6 / 83,7 % pour N = 64 / 256 / 1024 / 8192 ; départs écrits
+# mesurés par check-start : A-programme 10^5 à 94,9 / 85,8 / 93,1 % (Sonnet) et 98,4 % (Fable),
+# A-littéral 10^4 à 58,0 / 66,3 / 56,4 % (Sonnet) et 87,9 % (Fable)).
+
+[lot]
+id = 7
+title = "Méthode E : réseaux écrits affinés contre départ aléatoire (tâche S)"
+cap_usd = 0.0  # aucun appel de modèle : entraînements locaux seulement
+
+[protocol]
+task = "legal_s"
+sources = "8 réseaux gelés du lot 1 : A-programme 10^5 (Sonnet t1-t3, Fable t1), A-littéral 10^4 (Sonnet t1-t3, Fable t1)"
+arms = ["written", "random"]  # même architecture, même tirage d'exemples à graine égale
+sizes = [64, 256, 1024, 8192]
+seeds = [0, 1, 2, 3, 4]
+sample = "seeded"  # N exemples tirés sans remise par la graine, identiques entre bras
+epochs_and_lr = "config/train.toml [tasks.legal_s], inchangés depuis le lot 1 (lr non réglé, réserve)"
+evaluation = "heldout/legal_s/eval (4 000 exemples), après gel, jamais pendant l'entraînement"
+
+[thresholds]
+failure_below = 0.90          # un entraînement sous 90 % d'exactitude est un échec
+effect_min_points = 5.0       # E « aide » à un N si l'écart apparié moyen E − aléatoire >= 5 points
+reliability_rule = "taux d'échec avec intervalle de Wilson à 95 %, par réseau de départ et par N"
+
+# Prédictions de l'expérimentateur : exactitude moyenne (%) et taux d'échec (sous 90 %).
+[[prediction]]
+arm = "random"
+mean = { n64 = 52, n256 = 56, n1024 = 63, n8192 = 84 }
+failure_rate = { n64 = 1.0, n256 = 1.0, n1024 = 1.0, n8192 = 0.9 }
+
+[[prediction]]
+arm = "written"
+source = "A-programme 10^5"
+mean = { n64 = 91, n256 = 91, n1024 = 92, n8192 = 93 }
+failure_rate = { n64 = 0.3, n256 = 0.3, n1024 = 0.25, n8192 = 0.2 }
+
+[[prediction]]
+arm = "written"
+source = "A-littéral 10^4"
+mean = { n64 = 66, n256 = 67, n1024 = 70, n8192 = 86 }
+failure_rate = { n64 = 0.75, n256 = 0.75, n1024 = 0.75, n8192 = 0.6 }
+
+# Hypothèse principale : E >= aléatoire + 5 points à N <= 1024 pour les deux familles de départ ;
+# l'écart se referme à N = 8192 pour A-littéral, pas pour A-programme.

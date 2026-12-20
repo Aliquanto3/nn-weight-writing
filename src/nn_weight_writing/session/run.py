@@ -18,6 +18,7 @@ from nn_weight_writing.providers.types import ModelProvider
 from nn_weight_writing.session import prompt
 from nn_weight_writing.session.api_driver import ApiLoopDriver
 from nn_weight_writing.session.claude_code import ClaudeCodeDriver
+from nn_weight_writing.session.decompile import load_source
 from nn_weight_writing.session.refusals import EndReason
 from nn_weight_writing.session.service import (
     BUNDLE_DIR,
@@ -26,7 +27,7 @@ from nn_weight_writing.session.service import (
     ToolService,
     make_session_id,
 )
-from nn_weight_writing.session.tools import check_size_target
+from nn_weight_writing.session.tools import Method, check_size_target
 from nn_weight_writing.tasks.io import materialize_bundle
 from nn_weight_writing.tasks.registry import TaskSpec
 
@@ -121,6 +122,7 @@ def run_session(
     size_target: int | None = None,
     lot_config: LotConfig | None = None,
     case_id: str | None = None,
+    source_run: Path | None = None,
 ) -> SessionOutcome:
     """Mène une séance ; `ledger.BudgetRefused` si les plafonds refusent l'ouverture.
 
@@ -128,6 +130,13 @@ def run_session(
     case, prédiction exigée au gel, plafond `cap_usd` du fichier.
     """
     check_size_target(method, size_target)
+    # Méthode `decompile` (story 4-4) : réseau source vérifié avant toute réservation au registre ;
+    # `SourceRunRefused` (ValueError) si absent, non gelé, d'empreintes divergentes ou étranger.
+    if (source_run is None) == (str(method) == Method.DECOMPILE):
+        raise ValueError("--source-run obligatoire pour decompile, interdit sinon")
+    source = None
+    if source_run is not None:
+        source = load_source(source_run, task.name, task.codec.encoder_id)
     case = None
     if lot_config is not None:
         if lot_config.id != lot:
@@ -135,8 +144,14 @@ def run_session(
         case = lot_config.case(case_id) if case_id else None
         if case is None:
             raise ValueError(f"case inconnue du lot {lot} : {case_id!r}")
+        given = None if source is None else source.run
+        if given != case.source_run:
+            raise ValueError(
+                f"source {given!r} ≠ {case.source_run!r} attendue par la case {case.id}"
+            )
     elif case_id is not None:
         raise ValueError(f"lot {lot} sans fichier : pas de case")
+    blind = case is not None and case.blind
     lot_runs_dir = Path(runs_dir or RUNS_DIR) / str(lot)
     if case is not None and (done := frozen_case_session(lot_runs_dir, case.id, attempt)):
         raise CaseAlreadyFrozen(
@@ -153,6 +168,7 @@ def run_session(
     service: ToolService | None = None
     detail: str | None = None
     try:
+        allow_empty = dataset in task.empty_datasets
         bundle = materialize_bundle(
             examples,
             run_dir / BUNDLE_DIR,
@@ -160,9 +176,10 @@ def run_session(
             description=task.description,
             encoder=task.codec.encoder_id,
             vocabulary=list(task.vocabulary),
+            allow_empty=allow_empty,
         )
         system = prompt.system_prompt(
-            method, pass_budget, size_target, prediction=lot_config is not None
+            method, pass_budget, size_target, prediction=lot_config is not None, blind=blind
         )
         system_path = run_dir / prompt.SYSTEM_PROMPT_FILE
         system_path.write_bytes(system.encode("utf-8"))
@@ -193,9 +210,17 @@ def run_session(
             lot_file_sha256=None if lot_config is None else lot_config.sha256,
             case_id=None if case is None else case.id,
             pass_budget=None if case is None else pass_budget,
+            source_run=None if source is None else source.record,
+            blind=blind,
         )
-        service = ToolService(run_dir, task.codec, info, protocol)
-        task_text = prompt.task_message(bundle)
+        service = ToolService(
+            run_dir, task.codec, info, protocol, source=source, allow_empty=allow_empty
+        )
+        # Aveugle (story 4-7) : labels = classes du décodeur du réseau, pas le vocabulaire.
+        labels = tuple(task.codec.class_ids) if blind else ()
+        task_text = prompt.task_message(
+            bundle, blind=blind, labels=labels, images=service.shows_images
+        )
         if model.driver == "claude_code":
             ClaudeCodeDriver(
                 model,
