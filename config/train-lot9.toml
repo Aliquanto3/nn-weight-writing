@@ -1,0 +1,16 @@
+# Lot 9 (méthode E à affinage doux) : copie de la section `legal_s` de `config/train.toml`, seul le
+# taux d'apprentissage change (0,01 -> 0,001). Fixé le 2026-12-20 avant toute mesure du lot 9, après
+# le lot 7 où l'affinage à 0,01 a fait tomber A-programme de 93,1 à 62,6 % (N = 64).
+
+[defaults]
+optimizer = "adam"
+learning_rate = 0.001
+epochs = 400
+batch_size = 64
+n_values = [64, 256]
+seeds = [0, 1, 2]
+
+[tasks.legal_s]
+hidden = [32]
+epochs = 100
+n_values = [64, 256, 1024, 8192, 32768]

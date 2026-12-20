@@ -1,11 +1,11 @@
-"""Méthode E sur S (story 4-6, lot 7) : affinage par gradient des réseaux A écrits du lot 1.
+"""Méthode E sur S (story 4-6, lots 7 et 9) : affinage par gradient des réseaux A écrits du lot 1.
 
 Usage : uv run --group train python scripts/methode_e.py check-start --table <compte-rendu 1-10.md>
             --runs-from <dossier runs/1 des séances> [--root .]
         uv run --group train python scripts/methode_e.py run --table <compte-rendu 1-10.md>
             --runs-from <dossier runs/1 des séances> [--root .] [--n 64 256 1024 8192]
-            [--seeds 0 1 2 3 4]
-        uv run python scripts/methode_e.py table [--root .]   (sans PyTorch)
+            [--seeds 0 1 2 3 4] [--lot 9 --config config/train-lot9.toml]
+        uv run python scripts/methode_e.py table [--root .] [--lot 9]   (sans PyTorch)
 
 Réseaux de départ : les séances A comptées de `legal_s` (A-programme 10^5 et A-littéral 10^4),
 lues par `parse_table` de `reentrainement.py` (lecture seule, empreintes vérifiées par `retrain`).
@@ -16,6 +16,9 @@ réglage. Sorties sous `runs/7/` ; reprise : une ligne de `runs/7/methode-e.json
 pas refaite, un réseau gelé sans ligne est mesuré sans réentraînement. Échec : exactitude réservée
 finale (`measure`, même code que C) < 90 %. `check-start` : départ écrit gelé à 0 époque dans un
 dossier temporaire, exactitude comparée à celle du lot 1 (tableau 1-10), rien écrit sous `runs/`.
+Lot 9 : même plan, hyperparamètres d'un autre fichier (`--config`, exigé hors du lot 7), sorties
+sous `runs/9/` ; chaque ligne porte `lot`, `learning_rate` et `epochs`, et une reprise refuse un
+fichier de résultats écrit avec un autre taux.
 """
 
 from __future__ import annotations
@@ -31,7 +34,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-LOT = "7"
+LOT = "7"  # lot par défaut ; le lot 9 passe --lot et --config
 TASK = "legal_s"
 CASES = ("A-program 10^5", "A-literal 10^4")
 INITS = ("written", "random")
@@ -128,17 +131,24 @@ def _frozen_sample(run_dir: Path, n: int, seed: int) -> dict:
 
 def run(args: argparse.Namespace) -> int:
     from nn_weight_writing.baselines.curve import append_jsonl, measure  # PyTorch
-    from nn_weight_writing.baselines.train import retrain, retrain_dir
+    from nn_weight_writing.baselines.train import load_train_config, retrain, retrain_dir
 
-    out = args.root / "runs" / LOT / "methode-e.jsonl"
-    done = {(r["session"], r["init"], r["n"], r["seed"]) for r in read_jsonl(out)}
+    config = load_train_config(TASK, args.config)
+    out = args.root / "runs" / args.lot / "methode-e.jsonl"
+    previous = read_jsonl(out)
+    rates = {r.get("learning_rate", 0.01 if args.lot == LOT else None) for r in previous}
+    if rates - {config.learning_rate}:
+        raise SystemExit(f"{out} : taux {sorted(map(str, rates))}, attendu {config.learning_rate}")
+    done = {(r["session"], r["init"], r["n"], r["seed"]) for r in previous}
     for row in _rows(args.table):
         for n in args.n:
             for seed in args.seeds:
                 for init in INITS:
                     if (row["session"], init, n, seed) in done:
                         continue
-                    run_dir = retrain_dir(args.root / "runs", LOT, row["session"], init, n, seed)
+                    run_dir = retrain_dir(
+                        args.root / "runs", args.lot, row["session"], init, n, seed
+                    )
                     seconds = None  # gelé avant un arrêt : mesuré seulement, pas réentraîné
                     if (run_dir / "run.json").is_file():
                         _frozen_sample(run_dir, n, seed)
@@ -150,7 +160,8 @@ def run(args: argparse.Namespace) -> int:
                             n=n,
                             seed=seed,
                             runs_root=args.root / "runs",
-                            lot=LOT,
+                            lot=args.lot,
+                            config_path=args.config,
                             init=init,
                             sample=SAMPLE,
                         )
@@ -160,6 +171,9 @@ def run(args: argparse.Namespace) -> int:
                         out,
                         {
                             **row,
+                            "lot": args.lot,
+                            "learning_rate": config.learning_rate,
+                            "epochs": config.epochs,
                             "init": init,
                             "n": n,
                             "seed": seed,
@@ -210,9 +224,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--n", type=int, nargs="+", default=list(DEFAULT_N))
     parser.add_argument("--seeds", type=int, nargs="+", default=list(DEFAULT_SEEDS))
+    parser.add_argument("--lot", default=LOT)
+    parser.add_argument(
+        "--config", type=Path, help="train.toml du lot (défaut : config/train.toml)"
+    )
     args = parser.parse_args(argv)
+    if args.action == "run" and args.lot != LOT and args.config is None:
+        parser.error(
+            f"le lot {args.lot} exige --config (le lot {LOT} seul garde config/train.toml)"
+        )
     if args.action == "table":
-        print(build_table(read_jsonl(args.root / "runs" / LOT / "methode-e.jsonl")))
+        print(build_table(read_jsonl(args.root / "runs" / args.lot / "methode-e.jsonl")))
         return 0
     if not args.table or not args.runs_from:
         parser.error(f"{args.action} exige --table et --runs-from")
