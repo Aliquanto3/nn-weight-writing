@@ -77,6 +77,27 @@ exemple.
 }
 
 
+# Décompilation à l'aveugle (story 4-7) : même outillage, autre objectif et autre consigne.
+_DECOMPILE_BLIND = """\
+Méthode décompilation à l'aveugle : un réseau de neurones déjà écrit et gelé est mis à ta \
+disposition. Tu ignores la tâche qu'il remplit, et tu ne dois pas la deviner : tu traduis le \
+réseau lui-même en un programme Python lisible. Ton programme est jugé sur son accord avec les \
+sorties du réseau sur des exemples inédits, erreurs du réseau comprises, et non sur la justesse \
+des sorties. Lire les poids par les passes est le seul moyen de connaître le réseau. Préfère des \
+règles nommées à une recopie des poids ; les littéraux au-delà de 512 nombres sont refusés, et le \
+programme gelé est évalué seul, sans accès aux poids.
+1. submit_rules soumet un code (modules re, datetime, math, unicodedata) qui définit \
+predict(raw) et renvoie un label ; ce n'est pas une passe.
+2. run_on_examples applique ton programme aux exemples (une passe). Pendant une passe seulement, \
+le code dispose en plus de WEIGHTS (dict « L0.W », « L0.b », … vers des tuples imbriqués de \
+nombres), MANIFEST (encoder et layers) et encode(raw), l'encodeur du réseau (liste de nombres ; \
+il ne connaît que les exemples du paquet). Ce que ton code affiche (print) revient dans le champ \
+log de la passe, plafonné : c'est ainsi que tu lis les poids. Le code est exécuté une fois par \
+exemple.
+3. freeze gèle le programme, qui sera exécuté sans WEIGHTS, MANIFEST ni encode.
+"""
+
+
 def _size_line(size_target: int) -> str:
     low, high = size_window(size_target)
     exponent = len(str(size_target)) - 1
@@ -106,11 +127,18 @@ def system_prompt(
     pass_budget: int,
     size_target: int | None = None,
     prediction: bool = False,
+    blind: bool = False,
 ) -> str:
-    """`prediction` : séance d'un lot à fichier ; sans lui, le texte d'avant la story 4-1."""
+    """`prediction` : séance d'un lot à fichier ; sans lui, le texte d'avant la story 4-1.
+
+    `blind` : décompilation à l'aveugle (story 4-7), réservée à la méthode decompile.
+    """
     method = Method(method)
     check_size_target(method, size_target)
-    text = _COMMON.format(pass_budget=pass_budget) + "\n" + _METHODS[method]
+    if blind and method is not Method.DECOMPILE:
+        raise ValueError("blind réservé à la méthode decompile")
+    body = _DECOMPILE_BLIND if blind else _METHODS[method]
+    text = _COMMON.format(pass_budget=pass_budget) + "\n" + body
     if size_target is not None:
         text += "\n" + _size_line(size_target)
     if pass_budget == 0:
@@ -120,8 +148,27 @@ def system_prompt(
     return text
 
 
-def task_message(bundle: Bundle) -> str:
-    """Description de tâche : description, encodeur, vocabulaire fermé, exemples non annotés."""
+def task_message(bundle: Bundle, blind: bool = False) -> str:
+    """Description de tâche : description, encodeur, vocabulaire fermé, exemples non annotés.
+
+    `blind` (story 4-7) : ni description, ni nom de tâche, ni descriptions du vocabulaire ;
+    le vocabulaire n'est plus que la liste des labels possibles en sortie.
+    """
+    if blind:
+        lines = [
+            "# Réseau à traduire",
+            "",
+            f"Encodeur des entrées (fixé par le réseau) : {bundle.encoder}",
+            "",
+            "## Labels possibles en sortie",
+            "",
+            *(f"- {entry.id}" for entry in bundle.vocabulary),
+            "",
+            f"## Exemples non annotés ({len(bundle.examples)})",
+            "",
+            *(json.dumps({"id": e.id, "raw": e.raw}, ensure_ascii=False) for e in bundle.examples),
+        ]
+        return "\n".join(lines) + "\n"
     lines = [
         f"# Tâche : {bundle.task}",
         "",

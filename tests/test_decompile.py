@@ -744,3 +744,145 @@ def test_cli_session_source_run_must_be_the_one_of_the_case(
     summary = json.loads(capsys.readouterr().out)
     assert summary["reason"] == "frozen"
     assert read_journal(Path(summary["run_dir"]))[0]["case_id"] == "toy-dec"
+
+
+# --- Décompilation à l'aveugle (story 4-7) -----------------------------------------------------
+
+BLIND_CASE = """
+[[case]]
+id = "toy-dec"
+task = "toy"
+dataset = "toy"
+method = "decompile"
+model = "sonnet-5.5"
+attempts = 1
+predicted_accuracy = 50
+source_run = "{source}"
+"""
+
+
+def test_lot_case_blind_field(tmp_path):
+    from conftest import LOT9, LOT_MODELS
+
+    from nn_weight_writing.config import load_lot
+
+    lots = tmp_path / "lots"
+    write_lot_file(lots, LOT9 + BLIND_CASE.format(source="x") + "blind = true\n")
+    assert load_lot(9, lots, LOT_MODELS).case("toy-dec").blind is True
+    write_lot_file(lots, LOT9 + BLIND_CASE.format(source="x"))
+    lot = load_lot(9, lots, LOT_MODELS)
+    assert lot.case("toy-dec").blind is False and lot.case("toy-B-p0").blind is False
+    write_lot_file(lots, LOT9 + BLIND_CASE.format(source="x") + "blind = false\n")
+    assert load_lot(9, lots, LOT_MODELS).case("toy-dec").blind is False
+    write_lot_file(lots, LOT9.replace("pass_budget = 0", "pass_budget = 0\nblind = true"))
+    with pytest.raises(ValueError, match="blind réservé à la méthode decompile"):
+        load_lot(9, lots, LOT_MODELS)
+    write_lot_file(lots, LOT9 + BLIND_CASE.format(source="x") + 'blind = "oui"\n')
+    with pytest.raises(ValueError, match="blind doit être un booléen"):
+        load_lot(9, lots, LOT_MODELS)
+
+
+def _bundle(tmp_path):
+    examples = write_examples(tmp_path / "examples.jsonl", EXAMPLES)
+    return materialize_bundle(
+        examples,
+        tmp_path / "bundle",
+        task="tache-secrete",
+        description="DESCRIPTION-SECRETE",
+        encoder=ENCODER,
+        vocabulary=[{"id": "T1", "description": "DESC-T1"}, {"id": "T2", "description": "DESC-T2"}],
+    )
+
+
+def test_blind_task_message_has_no_task_information(tmp_path):
+    from nn_weight_writing.session.prompt import task_message
+
+    bundle = _bundle(tmp_path)
+    text = task_message(bundle, blind=True)
+    for hidden in ("tache-secrete", "DESCRIPTION-SECRETE", "DESC-T1", "DESC-T2", "Tâche"):
+        assert hidden not in text
+    lines = text.splitlines()
+    assert lines[0] == "# Réseau à traduire"
+    assert f"Encodeur des entrées (fixé par le réseau) : {ENCODER}" in lines
+    assert "- T1" in lines and "- T2" in lines
+    assert f"## Exemples non annotés ({len(EXAMPLES)})" in lines
+    for example in bundle.examples:
+        assert json.dumps({"id": example.id, "raw": example.raw}, ensure_ascii=False) in lines
+
+
+def test_non_blind_task_message_is_unchanged(tmp_path):
+    from nn_weight_writing.session.prompt import task_message
+
+    bundle = _bundle(tmp_path)
+    expected = [
+        "# Tâche : tache-secrete",
+        "",
+        "DESCRIPTION-SECRETE",
+        "",
+        f"Encodeur des entrées (fixé par la tâche) : {ENCODER}",
+        "",
+        "## Vocabulaire des types d'erreur visibles",
+        "",
+        "- T1 : DESC-T1",
+        "- T2 : DESC-T2",
+        "",
+        f"## Exemples non annotés ({len(EXAMPLES)})",
+        "",
+        *(json.dumps({"id": e.id, "raw": e.raw}, ensure_ascii=False) for e in bundle.examples),
+    ]
+    assert task_message(bundle) == task_message(bundle, blind=False) == "\n".join(expected) + "\n"
+
+
+def test_system_prompts_unchanged_without_blind():
+    from nn_weight_writing.session.prompt import _METHODS, system_prompt
+
+    plain = system_prompt("decompile", 5, prediction=True)
+    assert plain == system_prompt("decompile", 5, prediction=True, blind=False)
+    assert _METHODS[Method.DECOMPILE] in plain and "à l'aveugle" not in plain
+    assert hashlib.sha256(_METHODS[Method.DECOMPILE].encode()).hexdigest() == (
+        "f01e94eb11759ceb6162b872c7c527a6551ac35ebd637c65ed2f8856dced7fb9"
+    )
+    blind = system_prompt("decompile", 5, prediction=True, blind=True)
+    assert "à l'aveugle" in blind and "erreurs du réseau comprises" in blind
+    assert "ne dois pas la deviner" in blind
+    with pytest.raises(ValueError, match="blind réservé"):
+        system_prompt("B", 5, blind=True)
+
+
+def test_open_carries_blind_only_when_true(tmp_path):
+    blind = make_decompile(tmp_path / "a", toy_source(tmp_path / "a" / "src"), blind=True)
+    plain = make_decompile(tmp_path / "b", toy_source(tmp_path / "b" / "src"))
+    assert read_journal(blind.run_dir)[0]["blind"] is True
+    assert "blind" not in read_journal(plain.run_dir)[0]
+
+
+def test_blind_case_session_end_to_end(tmp_path, monkeypatch, session_env):
+    from conftest import LOT9, LOT_MODELS
+
+    from nn_weight_writing.config import load_lot
+
+    source_dir = toy_source(tmp_path / "src")
+    lots = tmp_path / "lots"
+    write_lot_file(lots, LOT9 + BLIND_CASE.format(source=source_dir.name) + "blind = true\n")
+    lot = load_lot(9, lots, LOT_MODELS)
+    code = 'def predict(raw):\n    return "ok"\n'
+    calls = [["submit_rules", {"code": code}], ["freeze", {"predicted_accuracy": 50}]]
+    capture = scenario(
+        monkeypatch, tmp_path, {"turns": [{"id": "m1", "usage": {}, "calls": calls}]}
+    )
+    outcome = session_env.run(
+        claude_model(),
+        "decompile",
+        size_target=None,
+        source_run=source_dir,
+        lot=9,
+        lot_config=lot,
+        case_id="toy-dec",
+    )
+    assert outcome.reason == "frozen"
+    assert outcome.run_dir.name.startswith("toy-decompile-")
+    opened = read_journal(outcome.run_dir)[0]
+    assert opened["blind"] is True and opened["case_id"] == "toy-dec"
+    system = (outcome.run_dir / "system_prompt.md").read_text("utf-8")
+    assert "Méthode décompilation à l'aveugle" in system
+    assert "Tâche" not in capture.read_text("utf-8")

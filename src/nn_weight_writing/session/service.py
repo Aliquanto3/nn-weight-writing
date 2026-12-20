@@ -119,6 +119,8 @@ class OpenInfo:
     pass_budget: int | None = None
     # Méthode `decompile` (story 4-4) : séance source et empreinte, écrites dans `open`.
     source_run: dict | None = None
+    # Décompilation à l'aveugle (story 4-7) : écrit dans `open` seulement quand c'est vrai.
+    blind: bool = False
 
 
 class ToolRefusal(Exception):
@@ -219,6 +221,7 @@ class ToolService:
                 lot_file_sha256=info.lot_file_sha256,
                 case_id=info.case_id,
                 source_run=None if source is None else source.record,
+                blind=True if info.blind else None,
             )
         )
 

@@ -215,6 +215,8 @@ class LotCase:
     pass_budget: int | None = None
     # Méthode `decompile` (story 4-4) : nom du dossier de la séance source, sans chemin.
     source_run: str | None = None
+    # Décompilation à l'aveugle (story 4-7) : sans description de tâche ni du vocabulaire.
+    blind: bool = False
 
     def effective_pass_budget(self, protocol: ProtocolConfig) -> int:
         return protocol.pass_budget if self.pass_budget is None else self.pass_budget
@@ -280,6 +282,7 @@ def _lot_case(entry: object, where: str, models: dict | None) -> LotCase:
         "pass_budget",
         "predicted_accuracy",
         "source_run",
+        "blind",
     }
     unknown = sorted(set(entry) - known)
     if unknown:
@@ -291,6 +294,11 @@ def _lot_case(entry: object, where: str, models: dict | None) -> LotCase:
             raise ValueError(f"{where} : source_run doit être un nom de dossier, sans chemin")
     elif source_run is not None:
         raise ValueError(f"{where} : source_run réservé à la méthode decompile")
+    blind = entry.get("blind", False)
+    if not isinstance(blind, bool):
+        raise ValueError(f"{where} : blind doit être un booléen")
+    if blind and method != "decompile":
+        raise ValueError(f"{where} : blind réservé à la méthode decompile")
     return LotCase(
         id=case_id,
         task=_lot_str(entry, "task", where),
@@ -302,6 +310,7 @@ def _lot_case(entry: object, where: str, models: dict | None) -> LotCase:
         size=_lot_int(entry, "size", where, 1) if "size" in entry else None,
         pass_budget=_lot_int(entry, "pass_budget", where, 0) if "pass_budget" in entry else None,
         source_run=source_run,
+        blind=blind,
     )
 
 
