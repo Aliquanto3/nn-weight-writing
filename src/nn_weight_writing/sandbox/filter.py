@@ -213,6 +213,23 @@ def _numeric(value: object) -> bool:
     return isinstance(value, int | float | complex) and not isinstance(value, bool)
 
 
+def literal_counts(code: str) -> tuple[int, int]:
+    """(nombres littéraux, octets de chaînes et de bytes) comptés comme AD-19 (`check`).
+
+    Sert à mesurer la charge littérale d'un programme admis (story 4-4, `decompile-check`).
+    """
+    numbers = string_bytes = 0
+    for node in ast.walk(ast.parse(code, filename="<agent>", mode="exec")):
+        if isinstance(node, ast.Constant):
+            if isinstance(node.value, str):
+                string_bytes += len(node.value.encode("utf-8", "surrogatepass"))
+            elif isinstance(node.value, bytes):
+                string_bytes += len(node.value)
+            elif _numeric(node.value):
+                numbers += 1
+    return numbers, string_bytes
+
+
 def check(code: str, profile: Profile) -> list[Violation]:
     """Renvoie la liste des violations ; vide si le code est admis."""
     try:

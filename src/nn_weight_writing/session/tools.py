@@ -9,15 +9,25 @@ from nn_weight_writing.providers.types import ToolSchema
 
 
 class Method(StrEnum):
-    """Méthodes de l'agent : A-programme, A-littéral, B (règles)."""
+    """Méthodes de l'agent : A-programme, A-littéral, B (règles), décompilation (story 4-4)."""
 
     A_PROGRAM = "A-program"
     A_LITERAL = "A-literal"
     B = "B"
+    DECOMPILE = "decompile"
 
 
 A_METHODS = frozenset({Method.A_PROGRAM, Method.A_LITERAL})
-ALL_METHODS = frozenset(Method)
+# Méthodes qui soumettent un programme `predict(raw) -> label` (profil B du bac à sable).
+PREDICT_METHODS = frozenset({Method.B, Method.DECOMPILE})
+# Outils de B et de decompile : `decompile` n'a pas de colonne propre, il a le catalogue de B.
+ALL_METHODS = frozenset({Method.A_PROGRAM, Method.A_LITERAL, Method.B})
+
+
+def tool_family(method: Method | str) -> Method:
+    """Méthode dont `decompile` partage le catalogue : B (programme `predict(raw) -> label`)."""
+    method = Method(method)
+    return Method.B if method is Method.DECOMPILE else method
 
 
 @dataclass(frozen=True)
@@ -142,8 +152,8 @@ def tools_for(method: Method | str, prediction: bool = False) -> tuple[ToolSpec,
 
     `prediction` : séance d'un lot à fichier (freeze exige `predicted_accuracy`).
     """
-    method = Method(method)
-    tools = tuple(tool for tool in TOOLS if method in tool.methods)
+    family = tool_family(method)
+    tools = tuple(tool for tool in TOOLS if family in tool.methods)
     return tuple(map(_with_prediction, tools)) if prediction else tools
 
 
@@ -201,9 +211,9 @@ SIZE_TARGETS = (10_000, 100_000)
 def check_size_target(method: Method | str, size_target: int | None) -> None:
     """Taille cible : obligatoire (10⁴ ou 10⁵) pour A, interdite pour B ; `ValueError` sinon."""
     method = Method(method)
-    if method is Method.B:
+    if method in PREDICT_METHODS:
         if size_target is not None:
-            raise ValueError("la taille cible est interdite pour la méthode B")
+            raise ValueError(f"la taille cible est interdite pour la méthode {method}")
         return
     if size_target is None:
         raise ValueError(f"la taille cible est obligatoire pour la méthode {method}")
