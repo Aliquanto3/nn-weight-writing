@@ -2,7 +2,39 @@
 
 Faire écrire par un LLM tous les poids d'un réseau de neurones, sans entraînement, puis comparer le résultat aux règles écrites en code, à l'entraînement standard, à l'édition de poids et au steering.
 
-> **État : spécification.** Aucun code pour l'instant. Sources dans [`docs/SOURCES.md`](docs/SOURCES.md), pistes envisagées dans [`docs/PISTES.md`](docs/PISTES.md) ; le cadrage BMAD suivra dans `_bmad-output/planning-artifacts/`.
+## État
+
+**Version publiée : [v0.1.0](https://github.com/Aliquanto3/nn-weight-writing/releases/tag/v0.1.0)** (2026-11-07), qui livre le **lot 1, reproduction critique**. Le harnais d'écriture de poids, les témoins, la collecte de données et le rapport sont terminés ; les lots 2 (images, jusqu'à MNIST) et 3 (tâches algorithmiques, transformer écrit) sont au stade de backlog (`_bmad-output/implementation-artifacts/sprint-status.yaml`). Sources dans [`docs/SOURCES.md`](docs/SOURCES.md), pistes dans [`docs/PISTES.md`](docs/PISTES.md).
+
+### Ce qui est livré
+
+- **Harnais de séance** (`nnww session`) : un LLM écrit un réseau (méthode A, en littéral ou par un programme) ou des règles en Python (méthode B), sans gradient, avec un budget de passes compté ; pilotes Claude Code et API, plafond de coût, journal vérifiable.
+- **Jeux de données** : S, une reconstruction du jeu de Nuss générée par `nnww datagen legal`, avec un réservé que l'agent ne lit jamais ; R, des vraies références de Judilibre et du Conseil d'État face à de fausses issues de 10 SLM.
+- **Témoins entraînés** (`nnww train`, `nnww retrain`) : architecture de référence (C) et encodeur de champs (F), avec courbe d'entraînement de 64 à 32 768 exemples.
+- **Mesure et publication** (`nnww evaluate`, `nnww table`, `nnww publish`) : tableaux du lot générés depuis les artefacts, archives contrôlées par sha256.
+
+### Résultats du lot 1
+
+Rapport : [`docs/rapport-lot1.md`](docs/rapport-lot1.md), chiffres dans [`docs/mesures/lot1.md`](docs/mesures/lot1.md). Les exactitudes sont mesurées sur un jeu réservé.
+
+- **Résultat négatif contre les règles écrites** : sur S, écrire les poids ne bat nettement les règles en code dans aucune case (Sonnet : règles 99,1 %, poids écrits à 10⁵ paramètres 91,2 % ; Fable : 98,4 % pour les deux).
+- **Avantage nominal face à l'entraînement standard à données comparables** (40 exemples vus par l'agent contre 51,7 % pour le réseau entraîné sur 64), sous réserve : l'entraînement n'est pas réglé pour les petits effectifs, c'est une borne haute.
+- **Le jeu de Nuss n'est pas reproduit** : S est une reconstruction, avec ses réserves de distribution ; MiMo-V2.6-Pro ne tient pas S.
+- **Sur R** (vraies et fausses références indépendantes), les règles écrites atteignent le plafond de la grille (72,4 %), les poids écrits 69,0 % ; réserve forte sur le classement des fausses.
+
+## Démarrer
+
+Prérequis : Python 3.14 ou plus et [uv](https://docs.astral.sh/uv/). Réévaluer le lot 1 depuis les archives de la release (`runs-lot1.tar.gz`, `r-lot1.tar.gz`, empreintes dans `SHA256SUMS`) :
+
+```
+mkdir ROOT && tar xzf runs-lot1.tar.gz -C ROOT && tar xzf r-lot1.tar.gz -C ROOT
+uv sync
+uv run nnww datagen legal --seed 0 --root ROOT
+uv run nnww evaluate --lot-dir ROOT/runs/1 --heldout-root ROOT/heldout
+uv run nnww table --lot 1 --root ROOT --strict
+```
+
+Les séances d'écriture (`nnww session`) appellent des LLM payants : le registre `nnww ledger` tient le coût. Tests : `uv run pytest`.
 
 ## Idée
 
