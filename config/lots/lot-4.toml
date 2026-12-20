@@ -1,0 +1,102 @@
+# Lot 4 — budget de passes (story 4-3, piste 6 de docs/veille-concurrence-2026-12-20.md).
+# Pré-enregistrement : ce fichier est commité avant la première séance du lot et n'est plus
+# modifié ensuite (toute modification se consigne comme décision dans
+# docs/experiences/4-3-budget-passes.md).
+#
+# Question : que vaut l'écriture de poids sans essai (0 passe), avec très peu d'essais (2), et
+# avec le budget du lot 1 (20) ? Le point à 0 passe isole ce que le LLM sait déjà (MIT,
+# Garrido-Merchán). Budgets 0 / 2 / 20 validés par Anaël le 2026-12-20 : au lot 1, Sonnet a
+# utilisé en moyenne 0,3 à 4 passes sur 20, un point à 10 serait confondu avec 20.
+#
+# Conditions identiques au lot 1 sur S : Sonnet 5.5 par abonnement (pilote Claude Code), tâche
+# legal_s, jeu de séance `session`, graine de séance = tentative − 1, tailles cibles 10⁵
+# (A-programme) et 10⁴ (A-littéral). Différence avec le lot 1 : le prompt demande une prédiction
+# au gel (story 4-1). D'où le témoin A-programme à 20 passes, rejoué ici dans les conditions du
+# lot 4 (les séances du lot 1 restent la référence publiée, non rejouées pour A-littéral et B).
+#
+# Prédictions de l'expérimentateur (orchestrateur Claude Opus 5.5, 2026-12-20), en % d'exactitude
+# réservée sur heldout/legal_s, d'après le lot 1 (A-programme 10⁵ : 91,2 ; A-littéral 10⁴ :
+# 60,2 ; B : 99,1).
+
+[lot]
+id = 4
+title = "Budget de passes 0 / 2 / 20 sur S"
+# Facturé attendu : 0 $ (abonnement) ; plafond pour un repli éventuel sur l'API Anthropic.
+cap_usd = 15.0
+
+[thresholds]
+# Effet du budget de passes jugé réel pour une méthode si la moyenne à 0 passe est inférieure
+# d'au moins 5 points à la moyenne à 20 passes de la même méthode, ET que les étendues des
+# tentatives ne se recouvrent pas. Sinon : « pas d'effet mesurable à 3 tentatives ».
+effet_min_points = 5.0
+regle = "moyenne(0) <= moyenne(20) - 5 et max(0) < min(20)"
+# Référence à 20 passes : case S-Aprog-1e5-p20 de ce lot pour A-programme ; lot 1 pour
+# A-littéral (60,2) et B (99,1), avec la réserve du prompt.
+reference_lot1_A_literal = 60.2
+reference_lot1_B = 99.1
+# Prédiction de l'agent : erreur absolue moyenne publiée par case, sans seuil de décision.
+
+[[case]]
+id = "S-Aprog-1e5-p0"
+task = "legal_s"
+dataset = "session"
+method = "A-program"
+model = "sonnet-5.5"
+size = 100000
+attempts = 3
+pass_budget = 0
+predicted_accuracy = 85.0
+
+[[case]]
+id = "S-Aprog-1e5-p2"
+task = "legal_s"
+dataset = "session"
+method = "A-program"
+model = "sonnet-5.5"
+size = 100000
+attempts = 3
+pass_budget = 2
+predicted_accuracy = 90.0
+
+[[case]]
+id = "S-Aprog-1e5-p20"
+task = "legal_s"
+dataset = "session"
+method = "A-program"
+model = "sonnet-5.5"
+size = 100000
+attempts = 3
+pass_budget = 20
+predicted_accuracy = 90.0
+
+[[case]]
+id = "S-Alit-1e4-p0"
+task = "legal_s"
+dataset = "session"
+method = "A-literal"
+model = "sonnet-5.5"
+size = 10000
+attempts = 3
+pass_budget = 0
+predicted_accuracy = 55.0
+
+[[case]]
+id = "S-Alit-1e4-p2"
+task = "legal_s"
+dataset = "session"
+method = "A-literal"
+model = "sonnet-5.5"
+size = 10000
+attempts = 3
+pass_budget = 2
+predicted_accuracy = 58.0
+
+[[case]]
+id = "S-B-p0"
+task = "legal_s"
+dataset = "session"
+method = "B"
+model = "sonnet-5.5"
+attempts = 3
+pass_budget = 0
+predicted_accuracy = 98.0
