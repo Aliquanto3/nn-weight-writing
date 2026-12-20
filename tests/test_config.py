@@ -167,6 +167,8 @@ def test_lot_without_file_is_none(tmp_path):
         ("cap_usd = 15.0", "cap_usd = 0", "cap_usd"),
         ('id = "toy-B-p0"', 'id = "toy B"', "case.id"),
         ("size = 10000", "size = 10000\nsizes = 1", "champs inconnus"),
+        ("pass_budget = 0", "pass_budget = 21", "pass_budget 21 > 20"),
+        ("cap_usd = 15.0", "cap_usd = 200.5", "cap_usd 200.5 > 200.0"),
     ],
 )
 def test_invalid_lot_file_names_the_field(tmp_path, old, new, field):

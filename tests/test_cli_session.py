@@ -235,3 +235,38 @@ def test_session_command_invalid_lot_file(tmp_path, capsys):
     assert "fichier de lot refusé : lot-9.toml case toy-B-p0 : pass_budget" in (
         capsys.readouterr().err
     )
+
+
+def test_session_command_refuses_second_frozen_session_of_a_case(
+    tmp_path, monkeypatch, capsys, claude_cwd_root
+):
+    """Une tentative déjà gelée d'une case ne se rejoue pas (code 3, rien d'ouvert)."""
+    setup(tmp_path, monkeypatch, claude_cwd_root)
+    calls = [["submit_rules", {"code": 'def predict(raw):\n    return "ok"\n'}]]
+    calls.append(["freeze", {"predicted_accuracy": 55}])
+    scenario(monkeypatch, tmp_path, {"turns": [{"id": "m1", "usage": {}, "calls": calls}]})
+    argv = lot_args(tmp_path, "--model", "sonnet-5.5", "--case", "toy-B-p0")
+    assert cli.main(argv) == 0
+    first = json.loads(capsys.readouterr().out)["session_id"]
+    assert cli.main(argv) == 3
+    assert f"case toy-B-p0, tentative 1 : déjà gelée par la séance {first}" in (
+        capsys.readouterr().err
+    )
+    assert [p.name for p in (tmp_path / "runs" / "9").iterdir()] == [first]
+
+
+def test_frozen_case_session_ignores_errored_and_other_attempts(tmp_path):
+    from nn_weight_writing.session.run import frozen_case_session
+
+    def journal(name: str, *records: dict) -> None:
+        (tmp_path / name).mkdir()
+        lines = [json.dumps(r) for r in records] + ["{tronqué"]
+        (tmp_path / name / "journal.jsonl").write_text("\n".join(lines), "utf-8")
+
+    opening = {"type": "open", "case_id": "c", "attempt": 1}
+    journal("errored", opening, {"type": "end", "reason": "error"})
+    journal("other", {**opening, "attempt": 2}, {"type": "freeze"})
+    assert frozen_case_session(tmp_path, "c", 1) is None
+    journal("frozen", opening, {"type": "freeze"})
+    assert frozen_case_session(tmp_path, "c", 1) == "frozen"
+    assert frozen_case_session(tmp_path, "d", 2) is None

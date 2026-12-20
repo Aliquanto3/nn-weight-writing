@@ -130,7 +130,7 @@ def write_session(
     """Séance au format d'AD-7 et AD-12 : journal complet, `frozen/` aux empreintes exactes.
 
     `case_id` (lot à fichier, 4-1) : journal en version 2, `open` avec la case et l'empreinte
-    du fichier de lot, événement `prediction` avant `freeze` si `prediction` est donnée."""
+    du fichier de lot, événement `prediction` (avant `freeze`) si `prediction` est donnée."""
     session_id = f"{task}-{method}-{model}-t{attempt}-{stamp}"
     run_dir = Path(lot_dir) / session_id
     (run_dir / "frozen").mkdir(parents=True)
@@ -185,7 +185,7 @@ def write_session(
             error=None,
         ),
     ]
-    if frozen and prediction is not None:
+    if prediction is not None:  # scellée même si le gel échoue ensuite
         events.append(_event(len(events), ts, "prediction", predicted_accuracy=prediction))
     if frozen:
         files: dict[str, bytes] = {}

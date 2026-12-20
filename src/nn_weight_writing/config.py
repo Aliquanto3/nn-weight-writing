@@ -299,12 +299,16 @@ def lot_path(lot: int, lots_dir: Path | None = None) -> Path:
 
 
 def load_lot(
-    lot: int, lots_dir: Path | None = None, models: dict | None = None
+    lot: int,
+    lots_dir: Path | None = None,
+    models: dict | None = None,
+    protocol: ProtocolConfig | None = None,
 ) -> LotConfig | None:
     """`lot-N.toml` validé, ou `None` si le lot n'a pas de fichier (lot 1, jouet).
 
-    `models` : noms admis pour `case.model` (défaut : `models.toml`). `ValueError` qui nomme
-    le champ fautif si le fichier est invalide.
+    `models` : noms admis pour `case.model` (défaut : `models.toml`). `protocol` (défaut :
+    `protocol.toml`) borne `case.pass_budget` (≤ son `pass_budget`) et `[lot].cap_usd`
+    (≤ `project_cap_usd`). `ValueError` qui nomme le champ fautif si le fichier est invalide.
     """
     path = lot_path(lot, lots_dir)
     if not path.is_file():
@@ -326,16 +330,30 @@ def load_lot(
         raise ValueError(f"{where} : au moins une [[case]]")
     if models is None:
         models = load_models()
+    if protocol is None:
+        protocol = load_protocol()
     cases = tuple(_lot_case(entry, where, models) for entry in entries)
+    for case in cases:
+        if case.pass_budget is not None and case.pass_budget > protocol.pass_budget:
+            raise ValueError(
+                f"{where} case {case.id} : pass_budget {case.pass_budget} > "
+                f"{protocol.pass_budget} (pass_budget de protocol.toml)"
+            )
     seen: set[str] = set()
     for case in cases:
         if case.id in seen:
             raise ValueError(f"{where} : case.id {case.id!r} en double")
         seen.add(case.id)
+    cap_usd = _positive_number(head, "cap_usd", where)
+    if cap_usd > protocol.project_cap_usd:
+        raise ValueError(
+            f"{where} : cap_usd {cap_usd} > {protocol.project_cap_usd} "
+            "(project_cap_usd de protocol.toml)"
+        )
     return LotConfig(
         id=lot_id,
         title=_lot_str(head, "title", where),
-        cap_usd=_positive_number(head, "cap_usd", where),
+        cap_usd=cap_usd,
         thresholds=dict(thresholds),
         cases=cases,
         sha256=hashlib.sha256(raw).hexdigest(),

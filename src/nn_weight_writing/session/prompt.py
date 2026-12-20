@@ -82,7 +82,7 @@ gel et comparée ensuite à la mesure ; elle ne donne accès à aucune donnée.
 
 _ZERO_BUDGET = """\
 Budget de cette séance : 0 passe. run_on_examples reste au catalogue mais tout appel est \
-refusé : tu gèles sans avoir vu de sortie.
+refusé ; les autres outils restent permis jusqu'au gel. Tu gèles sans avoir vu de sortie.
 """
 
 

@@ -152,6 +152,9 @@ class ToolService:
             raise ValueError(f"budget de passes invalide : {self.pass_budget!r}")
         self.passes_used = 0
         self.freeze_attempts = 0
+        # Première prédiction valide reçue au gel : scellée (événement `prediction`) et seule à
+        # faire foi, même si ce gel échoue ensuite ; les suivantes ne restent que dans tool_call.
+        self.prediction: float | None = None
         self.ended = False
         # Gel réussi : plus aucun outil. Le journal est clos aussitôt, sauf si le pilote garde la
         # main (`close_on_freeze = False`) pour y verser l'usage de fin de flux avant `end`.
@@ -453,9 +456,13 @@ class ToolService:
                 RefusalCode.FREEZE_ATTEMPTS_EXHAUSTED,
                 f"au plus {self.config.max_freeze_attempts} tentatives de gel",
             )
-        prediction = None
         if self.requires_prediction:
             prediction = self._check_prediction(predicted_accuracy)
+            if self.prediction is None:
+                # Scellée dès sa réception, avant toute autre vérification du gel : elle précède
+                # donc toujours `freeze` et ne dépend pas de l'issue de ce gel.
+                self.prediction = prediction
+                self.journal.write(PredictionEvent(predicted_accuracy=prediction))
         if self.method is Method.B:
             if blocks is not None:
                 raise ToolRefusal(RefusalCode.INVALID_BLOCKS, "B se gèle sans blocs")
@@ -465,9 +472,6 @@ class ToolService:
             self._check_a_production()
             self._check_blocks(blocks)
         valid, _, _ = self._execute()  # ne consomme pas de passe, rien n'est renvoyé
-        if prediction is not None:
-            # Scellée avant le gel : l'événement `prediction` précède toujours `freeze`.
-            self.journal.write(PredictionEvent(predicted_accuracy=prediction))
         self._write_frozen(blocks, valid)
         self._end_after_call = True
         return {"frozen": True}
@@ -479,9 +483,10 @@ class ToolService:
                 RefusalCode.PREDICTION_MISSING,
                 f"{PREDICTION_FIELD} obligatoire : exactitude attendue sur le réservé, en %",
             )
+        # Bornes comparées avant `float()` : un entier JSON géant (10**400) ne déborde pas.
         if (
             type(value) not in (int, float)
-            or not math.isfinite(value)
+            or (type(value) is float and not math.isfinite(value))
             or not PREDICTION_MIN <= value <= PREDICTION_MAX
         ):
             raise ToolRefusal(

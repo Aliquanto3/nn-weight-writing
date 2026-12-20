@@ -396,7 +396,8 @@ predicted_accuracy = 50
 
 @pytest.fixture
 def lot9(tmp_path, monkeypatch):
-    """Lot 9 : A-literal t1 à 6/6 (agent 90), t2 à 4/6 (agent 60) ; A-program non gelée."""
+    """Lot 9 : A-literal t1 à 6/6 (agent 90), t2 à 4/6 (agent 60) ; A-program non gelée,
+    prédiction 40 scellée avant un gel échoué."""
     monkeypatch.setitem(TASKS, "typed", typed_spec())
     root = tmp_path / "artefacts"
     heldout = root / "heldout"
@@ -411,7 +412,7 @@ def lot9(tmp_path, monkeypatch):
         case_id="typed-Alit",
         prediction=60.0,
     )
-    write_session(lot, method="A-program", case_id="typed-Aprog", frozen=False)
+    write_session(lot, method="A-program", case_id="typed-Aprog", frozen=False, prediction=40.0)
     for run_dir in (t1, t2):
         evaluate(run_dir, heldout)
     lots = tmp_path / "lots"
@@ -432,16 +433,19 @@ def test_lot_file_table_predictions(lot9):
         "protocol_pct": 70.0,
         "agent_mean_pct": 75.0,
         "agent_n": 2,
+        "agent_paired_n": 2,
         "measured_pct": 83.3333,
         "gap_protocol_pct": 13.3333,
-        "gap_agent_pct": 8.3333,
+        "gap_agent_pct": 8.33335,  # (100 − 90 + 66,6667 − 60) / 2
     }
     program = case(table, "A-program")["prediction"]
+    # Non gelée : la prédiction compte dans la moyenne, pas dans l'écart (apparié, gelées).
     assert (program["protocol_pct"], program["agent_mean_pct"], program["agent_n"]) == (
         50.0,
-        None,
-        0,
+        40.0,
+        1,
     )
+    assert program["agent_paired_n"] == 0
     assert (program["measured_pct"], program["gap_protocol_pct"], program["gap_agent_pct"]) == (
         0.0,
         -50.0,
@@ -451,18 +455,18 @@ def test_lot_file_table_predictions(lot9):
     assert pred["lot_file_sha256"] == config.sha256 and pred["thresholds"] == {"min_gain_pp": 5.0}
     assert pred["mae"] == {
         "protocol": {"mae_pct": pytest.approx(31.66665), "n": 2},
-        "agent": {"mae_pct": 8.3333, "n": 1},
+        "agent": {"mae_pct": 8.33335, "n": 1},
     }
     assert table.data["costs"]["lot_cap_usd"] == 12.0
     md = table.markdown
     header = md.split("## 1. Cases\n", 1)[1].splitlines()[1]
     assert header.endswith(
-        "| Prévu (protocole) | Prévu (agent, moy.) | Écart mesuré − prévu (agent) |"
+        "| Prévu (protocole) | Prévu (agent, moy.) | Écart mesuré − prévu (agent, gelées) |"
     )
     assert "| 70,0 | 75,0 | +8,3 |" in md
     assert "## 1 bis. Prédictions\n" in md
-    assert "| typed-Alit | 70,0 | 75,0 ; 2 | 83,3 | +13,3 | +8,3 |" in md
-    assert "| typed-Aprog | 50,0 | — ; 0 | 0,0 | -50,0 | — |" in md
+    assert "| typed-Alit | 70,0 | 75,0 ; 2 | 83,3 | +13,3 | +8,3 ; 2 |" in md
+    assert "| typed-Aprog | 50,0 | 40,0 ; 1 | 0,0 | -50,0 | — ; 0 |" in md
     assert "Erreur absolue moyenne : protocole 31,7 (2 case(s)) ; agent 8,3 (1 case(s))." in md
     assert "- min_gain_pp = 5.0\n" in md
 
@@ -473,7 +477,7 @@ def test_cli_table_lot_file_json_carries_predictions(lot9, tmp_path):
     argv = ["table", "--lot", "9", "--root", str(root), "--out", str(out), "--lots-dir", str(lots)]
     assert main(argv) == 0
     data = json.loads((out / "lot9.json").read_text("utf-8"))
-    assert data["predictions"]["rows"][0]["gap_agent_pct"] == 8.3333
+    assert data["predictions"]["rows"][0]["gap_agent_pct"] == 8.33335
     assert "## 1 bis. Prédictions" in (out / "lot9.md").read_text("utf-8")
 
 

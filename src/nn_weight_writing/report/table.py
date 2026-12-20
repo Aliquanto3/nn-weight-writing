@@ -261,22 +261,32 @@ def _gap(measured: float | None, predicted: float | None) -> float | None:
 def _case_prediction(
     lot_config, members: list[Session], kept: list[Session], measured: float | None
 ) -> dict:
-    """Prévisions d'une case (en points de %) : protocole, agent (moyenne des séances comptées
-    après décisions), mesure (exactitude principale après décisions), écarts mesuré − prévu."""
+    """Prévisions d'une case (en points de %).
+
+    Protocole : comparé à l'exactitude principale après décisions (non gelées comptées 0), la
+    grandeur que l'expérimentateur prévoit. Agent : sa prédiction porte sur son propre réseau
+    gelé ; l'écart se calcule donc séance par séance, sur les seules séances comptées gelées et
+    évaluées (`agent_paired_n`), puis se moyenne. `agent_mean_pct` : moyenne de toutes les
+    prédictions scellées des séances comptées (`agent_n`), gelées ou non."""
     case_ids = sorted({s.open.get("case_id") for s in members if s.open.get("case_id")})
     cases = [lot_config.case(i) for i in case_ids]
     protocol = cases[0].predicted_accuracy if len(cases) == 1 and cases[0] else None
     agent = [s.prediction for s in kept if s.prediction is not None]
-    agent_mean = _mean(agent)
+    paired = [
+        _pct_points(_rate(s.native.metrics["accuracy"])) - s.prediction
+        for s in kept
+        if s.prediction is not None and _state(s.native, s.frozen) == "ok"
+    ]
     measured_pct = _pct_points(measured)
     return {
         "case_ids": case_ids,
         "protocol_pct": protocol,
-        "agent_mean_pct": agent_mean,
+        "agent_mean_pct": _mean(agent),
         "agent_n": len(agent),
+        "agent_paired_n": len(paired),
         "measured_pct": measured_pct,
         "gap_protocol_pct": _gap(measured_pct, protocol),
-        "gap_agent_pct": _gap(measured_pct, agent_mean),
+        "gap_agent_pct": _mean(paired),
     }
 
 

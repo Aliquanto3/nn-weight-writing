@@ -594,3 +594,32 @@ def test_reader_accepts_versions_1_and_2_only(tmp_path):
     path.write_text(json.dumps({**base, "schema_version": 3}) + "\n", "utf-8")
     with pytest.raises(JournalError, match="schema_version 3"):
         list(read_records(path))
+
+
+def test_huge_integer_prediction_refused_not_error(make_service):
+    """Un entier JSON géant (10**400) est un refus nommé, pas une erreur de séance."""
+    service = lot_service(make_service)
+    service.call("submit_rules", {"code": RULES})
+    assert service.call("freeze", {"predicted_accuracy": 10**400})["refused"] == (
+        "prediction_invalid"
+    )
+    assert not service.ended and service.call("freeze", {"predicted_accuracy": 1}) == {
+        "frozen": True
+    }
+
+
+def test_first_valid_prediction_sealed_even_if_freeze_fails(make_service):
+    """La première prédiction valide fait foi, même si ce gel échoue ; les suivantes non."""
+    service = make_service(
+        "A-literal", lot_file_sha256=LOT_SHA, case_id="toy-Alit-1e4", pass_budget=20
+    )
+    write_literal_network(service)
+    refused = service.call("freeze", {"blocks": [], "predicted_accuracy": 40})
+    assert "refused" in refused and not service.frozen
+    assert service.call("freeze", {"blocks": BLOCKS, "predicted_accuracy": 95}) == {"frozen": True}
+    records = list(read_records(service.run_dir / "journal.jsonl"))  # journal lisible
+    types = [r["type"] for r in records]
+    assert [r["predicted_accuracy"] for r in records if r["type"] == "prediction"] == [40.0]
+    assert types.index("prediction") < types.index("freeze")
+    calls = [r for r in records if r["type"] == "tool_call" and r["tool"] == "freeze"]
+    assert len(calls) == 2  # la seconde prédiction reste dans tool_call

@@ -176,7 +176,7 @@ def _case_mismatch(args: argparse.Namespace, case) -> str | None:
 def _session(args: argparse.Namespace) -> int:
     from nn_weight_writing.budget.ledger import BudgetRefused
     from nn_weight_writing.config import load_lot, load_models, load_pricing, load_protocol
-    from nn_weight_writing.session.run import RUNS_DIR, run_session
+    from nn_weight_writing.session.run import RUNS_DIR, CaseAlreadyFrozen, run_session
     from nn_weight_writing.tasks.registry import examples_path, get_task
 
     models = load_models()
@@ -265,7 +265,7 @@ def _session(args: argparse.Namespace) -> int:
             lot_config=lot_config,
             case_id=args.case,
         )
-    except BudgetRefused as exc:
+    except (BudgetRefused, CaseAlreadyFrozen) as exc:
         print(f"séance refusée : {exc}", file=sys.stderr)
         return 3
     summary = {

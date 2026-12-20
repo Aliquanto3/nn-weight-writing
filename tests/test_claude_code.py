@@ -623,6 +623,11 @@ def test_first_request_of_lot_file_session(session_env, monkeypatch):
     assert seen["stdin"] == prompt.task_message(read_bundle(outcome.run_dir / "bundle"))
     freeze = next(t for t in seen["tools"] if t["name"] == "freeze")
     assert freeze["input_schema"]["required"] == ["predicted_accuracy"]
+    # Catalogue servi par MCP = catalogue du pilote API pour ce lot (CAP-3, AD-15).
+    assert seen["tools"] == [
+        {"name": t.name, "description": t.description, "input_schema": t.input_schema}
+        for t in catalogue("B", prediction=True)
+    ]
     assert outcome.reason == "frozen"
     records = read_journal(outcome.run_dir)
     types = [r["type"] for r in records]

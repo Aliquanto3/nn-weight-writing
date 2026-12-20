@@ -5,6 +5,7 @@ prompt système, service d'outils, pilote, puis clôture au registre, même en e
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -68,6 +69,36 @@ def _sha256_file(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+class CaseAlreadyFrozen(ValueError):
+    """Lot à fichier : la tentative de cette case a déjà une séance gelée (story 4-1)."""
+
+
+def frozen_case_session(lot_dir: Path, case_id: str, attempt: int) -> str | None:
+    """Séance gelée de `lot_dir` pour cette case et cette tentative, ou `None`.
+
+    Une séance en erreur (sans `freeze`) ne compte pas : elle peut être rejouée, comme au lot 1.
+    Lecture tolérante : un journal tronqué par une panne ne bloque pas la recherche.
+    """
+    for journal in sorted(Path(lot_dir).glob(f"*/{JOURNAL_FILE}")):
+        opened = frozen = False
+        with journal.open(encoding="utf-8") as handle:
+            for line in handle:
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    continue
+                if record.get("type") == "open":
+                    if record.get("case_id") != case_id or record.get("attempt") != attempt:
+                        break
+                    opened = True
+                elif record.get("type") == "freeze":
+                    frozen = True
+                    break
+        if opened and frozen:
+            return journal.parent.name
+    return None
+
+
 def run_session(
     *,
     task: TaskSpec,
@@ -106,11 +137,16 @@ def run_session(
             raise ValueError(f"case inconnue du lot {lot} : {case_id!r}")
     elif case_id is not None:
         raise ValueError(f"lot {lot} sans fichier : pas de case")
+    lot_runs_dir = Path(runs_dir or RUNS_DIR) / str(lot)
+    if case is not None and (done := frozen_case_session(lot_runs_dir, case.id, attempt)):
+        raise CaseAlreadyFrozen(
+            f"case {case.id}, tentative {attempt} : déjà gelée par la séance {done}"
+        )
     pass_budget = protocol.pass_budget if case is None else case.effective_pass_budget(protocol)
     session_id = make_session_id(
         task.name, method, model.name, attempt, now or datetime.now(UTC), size_target
     )
-    run_dir = Path(runs_dir or RUNS_DIR) / str(lot) / session_id
+    run_dir = lot_runs_dir / session_id
     max_session = protocol.max_session_usd if model.billed else 0.0
     lot_cap = None if lot_config is None else lot_config.cap_usd
     ledger.reserve(session_id, lot, max_session, protocol, ledger_path, lot_cap_usd=lot_cap)

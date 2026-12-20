@@ -114,7 +114,11 @@ def _cases(data: dict) -> str:
     ]
     predicted = "predictions" in data
     if predicted:
-        headers += ["Prévu (protocole)", "Prévu (agent, moy.)", "Écart mesuré − prévu (agent)"]
+        headers += [
+            "Prévu (protocole)",
+            "Prévu (agent, moy.)",
+            "Écart mesuré − prévu (agent, gelées)",
+        ]
     rows = []
     for c in data["cases"]:
         a, k = c["all_sessions"], c["after_decisions"]
@@ -165,7 +169,7 @@ def _predictions(data: dict) -> str:
         "Prévu (agent, moy. ; n)",
         "Mesuré (après décisions)",
         "Écart mesuré − prévu (protocole)",
-        "Écart mesuré − prévu (agent)",
+        "Écart mesuré − prévu (agent, gelées ; n)",
     ]
     rows = [
         [
@@ -175,14 +179,16 @@ def _predictions(data: dict) -> str:
             f"{points(r['agent_mean_pct'])} ; {r['agent_n']}",
             points(r["measured_pct"]),
             signed_points(r["gap_protocol_pct"]),
-            signed_points(r["gap_agent_pct"]),
+            f"{signed_points(r['gap_agent_pct'])} ; {r['agent_paired_n']}",
         ]
         for r in pred["rows"]
     ]
     mae = pred["mae"]
     lines = [
         f"Fichier de lot « {pred['title']} », sha256 `{pred['lot_file_sha256']}`. Prévisions et "
-        "mesures en points de pourcentage ; écart = mesuré − prévu.\n",
+        "mesures en points de pourcentage ; écart = mesuré − prévu. Protocole : contre "
+        "l'exactitude principale (non gelées comptées 0). Agent : écart de chaque séance gelée "
+        "et évaluée à sa propre prédiction, moyenné.\n",
         table(headers, rows),
         "Erreur absolue moyenne : protocole "
         f"{points(mae['protocol']['mae_pct'])} ({mae['protocol']['n']} case(s)) ; agent "
