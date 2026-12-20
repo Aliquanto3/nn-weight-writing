@@ -71,8 +71,19 @@ MARKETPLACE_ENTRIES = frozenset(
         "plugin-directory-cache-v2.json",  # catalogue des places de marché, recréé par `claude -p`
         "store",
         "synced",
+        ".trash",  # plugins synchronisés retirés par `syncClaudeAiPlugins: false` (2.1.353)
+        ".last_inuse_sweep",  # horodatage du ménage des plugins inutilisés (2.1.353)
     }
 )
+# Entrées de `plugins/` admises seulement en fichier ordinaire (les autres : dossier ou fichier
+# connu, contrôlés plus bas).
+PLUGIN_FILE_ENTRIES = frozenset({".last_inuse_sweep"})
+PLUGIN_DIR_ENTRIES = frozenset({".trash", "synced", "store", "marketplaces"})
+# Réglages passés à chaque séance par `--settings` (fichier écrit par le harnais) : Claude Code
+# 2.1.353 synchronise sinon dans la configuration dédiée les plugins et skills du compte claude.ai
+# et les charge (relevé le 2026-12-20, lot 4). Réglages documentés : `syncClaudeAiPlugins`,
+# `syncClaudeAiSkills` (portée utilisateur, honorés depuis `--settings`).
+SYNC_OFF_SETTINGS = {"syncClaudeAiPlugins": False, "syncClaudeAiSkills": False}
 # `plugins/plugin-directory-cache-v2.json` : catalogue public des places de marché (forme relevée
 # le 2026-11-06 : ces cinq clés, 3604 fiches `listings`). Admis seulement en fichier ordinaire, de
 # cette forme, sans aucune clé d'installation ni d'activation à quelque profondeur que ce soit.
@@ -162,7 +173,11 @@ def _plugin_problems(plugins: Path) -> list[str]:
     if not plugins.is_dir():
         return ["plugins présent"]
     extra = sorted(
-        entry.name for entry in plugins.iterdir() if entry.name not in MARKETPLACE_ENTRIES
+        entry.name
+        for entry in plugins.iterdir()
+        if entry.name not in MARKETPLACE_ENTRIES
+        or (entry.name in PLUGIN_FILE_ENTRIES and (entry.is_symlink() or not entry.is_file()))
+        or (entry.name in PLUGIN_DIR_ENTRIES and (entry.is_symlink() or not entry.is_dir()))
     )
     if extra:
         return [f"plugins présent : {extra}"]
@@ -257,6 +272,7 @@ def build_command(
     system_prompt_path: Path,
     mcp_config_path: Path,
     tool_names: Sequence[str],
+    settings_path: Path | None = None,
 ) -> list[str]:
     command = [
         *executable,
@@ -269,6 +285,7 @@ def build_command(
         "--allowedTools",
         ",".join(mcp_tool_name(name) for name in tool_names),
         "--disable-slash-commands",
+        *(["--settings", str(settings_path)] if settings_path is not None else []),
         "--system-prompt-file",
         str(system_prompt_path),
         "--model",
@@ -380,6 +397,8 @@ class ClaudeCodeDriver:
             cwd.mkdir()
             mcp_config = Path(tmp) / "mcp.json"
             mcp_config.write_text(json.dumps(server.mcp_config()), "utf-8")
+            settings = Path(tmp) / "settings.json"
+            settings.write_text(json.dumps(SYNC_OFF_SETTINGS), "utf-8")
             command = build_command(
                 self.executable,
                 self.model,
@@ -387,6 +406,7 @@ class ClaudeCodeDriver:
                 system_prompt_path,
                 mcp_config,
                 tool_names,
+                settings,
             )
             code, stderr = self._run_process(command, cwd, task_text, service, tool_names, stream)
         return self._outcome(service, stream, code, stderr)

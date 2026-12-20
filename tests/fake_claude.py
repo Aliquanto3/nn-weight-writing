@@ -51,6 +51,11 @@ async def main() -> int:
                 "argv": argv,
                 "stdin": stdin,
                 "system_prompt": Path(option(argv, "--system-prompt-file")).read_text("utf-8"),
+                "settings": (
+                    json.loads(Path(option(argv, "--settings")).read_text("utf-8"))
+                    if "--settings" in argv
+                    else None
+                ),
                 "cwd": str(cwd),
                 "cwd_entries": sorted(p.name for p in cwd.iterdir()),
                 "config_dir": os.environ.get("CLAUDE_CONFIG_DIR"),
