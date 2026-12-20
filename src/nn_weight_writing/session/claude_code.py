@@ -355,7 +355,7 @@ class ClaudeCodeDriver:
                 + ", ".join(str(p) for p in memory)
                 + f" ; choisir une autre racine ({CWD_ROOT_ENV})"
             )
-        tool_names = [tool.name for tool in catalogue(service.method)]
+        tool_names = [tool.name for tool in catalogue(service.method, service.requires_prediction)]
         stream = _Stream()
         with (
             tempfile.TemporaryDirectory(dir=self.cwd_root) as tmp,

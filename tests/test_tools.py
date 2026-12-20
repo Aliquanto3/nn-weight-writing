@@ -54,3 +54,40 @@ def test_session_id_format():
     assert make_session_id("legal-S", "A-program", "Claude Sonnet 5.5", 2, now) == (
         "legal-S-A-program-claudesonnet5.5-t2-20261105T140309Z"
     )
+
+
+def test_catalogue_with_prediction_changes_only_freeze():
+    """Lot à fichier (4-1) : freeze exige predicted_accuracy ; le reste est inchangé."""
+    from nn_weight_writing.session.tools import catalogue
+
+    for method in Method:
+        plain = catalogue(method)
+        lot = catalogue(method, prediction=True)
+        assert [t.name for t in lot] == [t.name for t in plain]
+        assert catalogue(method, prediction=False) == plain
+        for before, after in zip(plain, lot, strict=True):
+            if before.name != "freeze":
+                assert after == before
+        freeze = next(t for t in lot if t.name == "freeze")
+        assert freeze.input_schema["properties"]["predicted_accuracy"] == {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 100.0,
+        }
+        assert freeze.input_schema["required"] == ["predicted_accuracy"]
+        assert "predicted_accuracy est obligatoire" in freeze.description
+    # Le catalogue de référence n'est pas modifié en place.
+    assert "predicted_accuracy" not in TOOLS[-1].input_schema["properties"]
+
+
+def test_number_and_maximum_in_argument_errors():
+    schema = {
+        "properties": {"p": {"type": "number", "minimum": 0, "maximum": 100}},
+        "required": ["p"],
+    }
+    assert argument_errors(schema, {"p": 0}) == []
+    assert argument_errors(schema, {"p": 100.0}) == []
+    assert argument_errors(schema, {"p": 100.5}) == ["p : maximum 100"]
+    assert argument_errors(schema, {"p": -0.1}) == ["p : minimum 0"]
+    assert argument_errors(schema, {"p": True}) == ["p : type number attendu"]
+    assert argument_errors(schema, {"p": "80"}) == ["p : type number attendu"]

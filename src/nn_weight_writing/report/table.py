@@ -247,9 +247,68 @@ def _lot_cap(lot: int) -> float | None:
         return None
 
 
+# --- prédictions (story 4-1) --------------------------------------------------------------------
+
+
+def _pct_points(value: float | None) -> float | None:
+    return None if value is None else round(value * 100, 6)
+
+
+def _gap(measured: float | None, predicted: float | None) -> float | None:
+    return None if measured is None or predicted is None else round(measured - predicted, 6)
+
+
+def _case_prediction(
+    lot_config, members: list[Session], kept: list[Session], measured: float | None
+) -> dict:
+    """Prévisions d'une case (en points de %) : protocole, agent (moyenne des séances comptées
+    après décisions), mesure (exactitude principale après décisions), écarts mesuré − prévu."""
+    case_ids = sorted({s.open.get("case_id") for s in members if s.open.get("case_id")})
+    cases = [lot_config.case(i) for i in case_ids]
+    protocol = cases[0].predicted_accuracy if len(cases) == 1 and cases[0] else None
+    agent = [s.prediction for s in kept if s.prediction is not None]
+    agent_mean = _mean(agent)
+    measured_pct = _pct_points(measured)
+    return {
+        "case_ids": case_ids,
+        "protocol_pct": protocol,
+        "agent_mean_pct": agent_mean,
+        "agent_n": len(agent),
+        "measured_pct": measured_pct,
+        "gap_protocol_pct": _gap(measured_pct, protocol),
+        "gap_agent_pct": _gap(measured_pct, agent_mean),
+    }
+
+
+def _predictions(lot_config, case_rows: list[dict]) -> dict:
+    """Section « Prédictions » : une ligne par case, erreur absolue moyenne par prévisionniste."""
+    rows = [{"case": "/".join(str(c[k]) for k in _ROW_KEY), **c["prediction"]} for c in case_rows]
+    mae = {}
+    for who in ("protocol", "agent"):
+        gaps = [abs(r[f"gap_{who}_pct"]) for r in rows if r[f"gap_{who}_pct"] is not None]
+        mae[who] = {"mae_pct": _mean(gaps), "n": len(gaps)}
+    return {
+        "lot_file_sha256": lot_config.sha256,
+        "title": lot_config.title,
+        "thresholds": lot_config.thresholds,
+        "rows": rows,
+        "mae": mae,
+    }
+
+
+_ROW_KEY = ("task", "method", "size_target", "model", "config")
+
+
 def build(
-    root: Path, lot: int, decisions_path: Path | None = None, ledger_path: Path | None = None
+    root: Path,
+    lot: int,
+    decisions_path: Path | None = None,
+    ledger_path: Path | None = None,
+    lot_config=None,
 ) -> Table:
+    """`lot_config` (`config.LotConfig`, lot à fichier) : colonnes et section « Prédictions ».
+
+    Sans lui, la sortie est celle d'avant la story 4-1, octet pour octet."""
     lot_dir = Path(root) / "runs" / str(lot)
     data = collect(lot_dir)
     by_id, groups = ({}, [])
@@ -312,21 +371,29 @@ def build(
         }
         if len(heldouts) > 1:
             warnings.append(f"case {'/'.join(map(str, key))} : jeux réservés différents")
-        case_rows.append(
-            {
-                "task": key[0],
-                "method": key[1],
-                "size_target": key[2],
-                "model": key[3],
-                "config": key[4],
-                "all_sessions": _aggregate(all_counted, targets),
-                "after_decisions": _aggregate(kept, targets),
-                "replayed": {
-                    "n": len(replayed),
-                    "billed_sum": round(sum(s.costs["billed_usd"] for s in replayed), 6),
-                },
-            }
-        )
+        row = {
+            "task": key[0],
+            "method": key[1],
+            "size_target": key[2],
+            "model": key[3],
+            "config": key[4],
+            "all_sessions": _aggregate(all_counted, targets),
+            "after_decisions": _aggregate(kept, targets),
+            "replayed": {
+                "n": len(replayed),
+                "billed_sum": round(sum(s.costs["billed_usd"] for s in replayed), 6),
+            },
+        }
+        if lot_config is not None:
+            row["prediction"] = _case_prediction(
+                lot_config, members, kept, row["after_decisions"]["accuracy_mean"]
+            )
+            if len(row["prediction"]["case_ids"]) > 1:
+                warnings.append(
+                    f"case {'/'.join(map(str, key))} : plusieurs cases du fichier de lot "
+                    f"{row['prediction']['case_ids']} (prévision du protocole non comparée)"
+                )
+        case_rows.append(row)
 
     # Témoins et même réseau.
     baseline_rows = _baseline_rows(data.baselines, targets, baseline_status)
@@ -463,7 +530,7 @@ def build(
     equiv = round(sum(s.costs["cost_equiv_usd"] for s in data.sessions), 6)
     ledger_billed = round(sum(r.billed_usd for r in ledger_by_id.values()), 6)
     ledger_equiv = round(sum(r.cost_equiv_usd for r in ledger_by_id.values()), 6)
-    cap = _lot_cap(lot)
+    cap = _lot_cap(lot) if lot_config is None else lot_config.cap_usd
     if cap is None:
         warnings.append(f"lot {lot} : plafond introuvable dans protocol.toml (facturé non comparé)")
     costs = {
@@ -543,6 +610,8 @@ def build(
         "not_evaluated": sorted(not_evaluated),
         "warnings": sorted(warnings),
     }
+    if lot_config is not None:
+        result["predictions"] = _predictions(lot_config, case_rows)
     from nn_weight_writing.report.render import markdown
 
     return Table(result, markdown(result), issues)

@@ -123,8 +123,14 @@ def write_session(
     equiv: float = 0.25,
     effort: str | None = "medium",
     driver: str = "claude_code",
+    case_id: str | None = None,
+    prediction: float | None = None,
+    lot_file_sha256: str = "9" * 64,
 ) -> Path:
-    """Séance au format d'AD-7 et AD-12 : journal complet, `frozen/` aux empreintes exactes."""
+    """Séance au format d'AD-7 et AD-12 : journal complet, `frozen/` aux empreintes exactes.
+
+    `case_id` (lot à fichier, 4-1) : journal en version 2, `open` avec la case et l'empreinte
+    du fichier de lot, événement `prediction` avant `freeze` si `prediction` est donnée."""
     session_id = f"{task}-{method}-{model}-t{attempt}-{stamp}"
     run_dir = Path(lot_dir) / session_id
     (run_dir / "frozen").mkdir(parents=True)
@@ -150,6 +156,7 @@ def write_session(
             sampling={},
             effort=effort,
             size_target=None if method == "B" else 10000,
+            **({} if case_id is None else {"case_id": case_id, "lot_file_sha256": lot_file_sha256}),
         ),
         _event(
             1,
@@ -178,6 +185,8 @@ def write_session(
             error=None,
         ),
     ]
+    if frozen and prediction is not None:
+        events.append(_event(len(events), ts, "prediction", predicted_accuracy=prediction))
     if frozen:
         files: dict[str, bytes] = {}
         if rules is not None:
@@ -192,7 +201,7 @@ def write_session(
             digests[name] = netio.sha256_bytes(data)
         events.append(
             _event(
-                3,
+                len(events),
                 ts,
                 "freeze",
                 files=digests,
@@ -216,6 +225,8 @@ def write_session(
             detail=None,
         )
     )
+    if case_id is not None:
+        events = [{**e, "schema_version": 2} for e in events]
     (run_dir / "journal.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events), "utf-8")
     return run_dir
 

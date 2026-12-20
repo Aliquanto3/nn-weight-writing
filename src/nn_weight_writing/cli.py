@@ -156,9 +156,26 @@ def _retrain(args: argparse.Namespace) -> int:
     return 0
 
 
+def _case_mismatch(args: argparse.Namespace, case) -> str | None:
+    """Écart entre la ligne de commande et la case du fichier de lot (story 4-1), ou `None`."""
+    pairs = (
+        ("--task", args.task, case.task),
+        ("--dataset", args.dataset, case.dataset),
+        ("--method", args.method, case.method),
+        ("--model", args.model, case.model),
+        ("--size-target", args.size_target, case.size),
+    )
+    for flag, given, expected in pairs:
+        if given != expected:
+            return f"{flag} {given} ≠ {expected!r} attendu par la case {case.id}"
+    if not 1 <= args.attempt <= case.attempts:
+        return f"--attempt {args.attempt} hors de 1..{case.attempts} (case {case.id})"
+    return None
+
+
 def _session(args: argparse.Namespace) -> int:
     from nn_weight_writing.budget.ledger import BudgetRefused
-    from nn_weight_writing.config import load_models, load_pricing, load_protocol
+    from nn_weight_writing.config import load_lot, load_models, load_pricing, load_protocol
     from nn_weight_writing.session.run import RUNS_DIR, run_session
     from nn_weight_writing.tasks.registry import examples_path, get_task
 
@@ -166,6 +183,29 @@ def _session(args: argparse.Namespace) -> int:
     if args.model not in models:
         print(f"modèle inconnu : {args.model} ; connus : {', '.join(models)}", file=sys.stderr)
         return 2
+    # --- 4-1 : fichier de lot (cases pré-enregistrées) ---
+    try:
+        lot_config = load_lot(args.lot, Path(args.lots_dir) if args.lots_dir else None, models)
+    except (ValueError, OSError) as exc:
+        print(f"fichier de lot refusé : {exc}", file=sys.stderr)
+        return 2
+    if lot_config is None and args.case is not None:
+        print(f"--case refusé : le lot {args.lot} n'a pas de fichier de lot", file=sys.stderr)
+        return 2
+    if lot_config is not None:
+        if args.case is None:
+            ids = ", ".join(c.id for c in lot_config.cases)
+            print(f"--case obligatoire pour le lot {args.lot} ; cases : {ids}", file=sys.stderr)
+            return 2
+        case = lot_config.case(args.case)
+        if case is None:
+            print(f"case inconnue du lot {args.lot} : {args.case}", file=sys.stderr)
+            return 2
+        mismatch = _case_mismatch(args, case)
+        if mismatch:
+            print(f"séance hors protocole du lot : {mismatch}", file=sys.stderr)
+            return 2
+    # --- fin 4-1 ---
     model = models[args.model]
     prices = load_pricing()
     if model.id not in prices:
@@ -222,6 +262,8 @@ def _session(args: argparse.Namespace) -> int:
             runs_dir=Path(args.runs_dir) if args.runs_dir else RUNS_DIR,
             ledger_path=Path(args.ledger) if args.ledger else None,
             claude_executable=json.loads(args.claude_command),
+            lot_config=lot_config,
+            case_id=args.case,
         )
     except BudgetRefused as exc:
         print(f"séance refusée : {exc}", file=sys.stderr)
@@ -257,16 +299,24 @@ def _ledger_reconcile(args: argparse.Namespace) -> int:
 
 def _table(args: argparse.Namespace) -> int:
     from nn_weight_writing.budget.ledger import LEDGER_PATH
+    from nn_weight_writing.config import load_lot
     from nn_weight_writing.report.decisions import DecisionsError
     from nn_weight_writing.report.table import build, write
 
     decisions = Path(args.decisions or Path(args.out) / f"decisions-lot{args.lot}.toml")
+    try:
+        # 4-1 : un lot à fichier ajoute les prévisions au tableau ; sans fichier, rien ne change.
+        lot_config = load_lot(args.lot, Path(args.lots_dir) if args.lots_dir else None)
+    except (ValueError, OSError) as exc:
+        print(f"fichier de lot refusé : {exc}", file=sys.stderr)
+        return 2
     try:
         result = build(
             Path(args.root),
             args.lot,
             decisions_path=decisions,
             ledger_path=Path(args.ledger) if args.ledger else LEDGER_PATH,
+            lot_config=lot_config,
         )
     except DecisionsError as exc:
         print(f"table refusée : {exc}", file=sys.stderr)
@@ -463,6 +513,8 @@ def build_parser() -> argparse.ArgumentParser:
     session.add_argument("--data-dir", help="défaut : data/")
     session.add_argument("--runs-dir", help="défaut : runs/")
     session.add_argument("--ledger", help="défaut : budget/ledger.csv")
+    session.add_argument("--case", help="case de config/lots/lot-N.toml (lot à fichier seulement)")
+    session.add_argument("--lots-dir", help="défaut : config/lots/")
     session.add_argument(
         "--claude-command",
         default='["claude"]',
@@ -487,6 +539,7 @@ def build_parser() -> argparse.ArgumentParser:
     table.add_argument("--strict", action="store_true", help="code 1 s'il reste un point ouvert")
     table.add_argument("--config", help="publish.toml des contrôles (défaut : config/)")
     table.add_argument("--env-file", help="fichier .env des secrets (défaut : .env du dépôt)")
+    table.add_argument("--lots-dir", help="dossier des fichiers de lot (défaut : config/lots/)")
     table.set_defaults(handler=_table)
     # --- fin table ---
     # --- publish (story 1-14) ---

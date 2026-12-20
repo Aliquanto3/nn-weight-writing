@@ -191,3 +191,155 @@ def load_publish(path: Path | None = None) -> PublishConfig:
 
 
 # --- fin du bloc publish -------------------------------------------------------------------------
+
+
+# --- fichiers de lot (story 4-1 : pré-enregistrement, prédiction scellée) -----------------------
+
+LOTS_DIR = CONFIG_DIR / "lots"
+LOT_METHODS = frozenset({"A-program", "A-literal", "B"})
+_CASE_ID = re.compile(r"[A-Za-z0-9._-]+")
+
+
+@dataclass(frozen=True)
+class LotCase:
+    """Une case pré-enregistrée : séances attendues, budget de passes, prévision humaine."""
+
+    id: str
+    task: str
+    dataset: str
+    method: str
+    model: str
+    attempts: int
+    predicted_accuracy: float
+    size: int | None = None
+    pass_budget: int | None = None
+
+    def effective_pass_budget(self, protocol: ProtocolConfig) -> int:
+        return protocol.pass_budget if self.pass_budget is None else self.pass_budget
+
+
+@dataclass(frozen=True)
+class LotConfig:
+    """`config/lots/lot-N.toml`, commité avant la première séance du lot."""
+
+    id: int
+    title: str
+    cap_usd: float
+    thresholds: dict
+    cases: tuple[LotCase, ...]
+    sha256: str
+
+    def case(self, case_id: str) -> LotCase | None:
+        return next((c for c in self.cases if c.id == case_id), None)
+
+
+def _lot_int(table: dict, key: str, where: str, minimum: int) -> int:
+    value = table.get(key)
+    if not isinstance(value, int) or isinstance(value, bool) or value < minimum:
+        raise ValueError(f"{where} : {key} doit être un entier ≥ {minimum}")
+    return value
+
+
+def _lot_str(table: dict, key: str, where: str) -> str:
+    value = table.get(key)
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"{where} : {key} doit être une chaîne non vide")
+    return value
+
+
+def _lot_case(entry: object, where: str, models: dict | None) -> LotCase:
+    if not isinstance(entry, dict):
+        raise ValueError(f"{where} : [[case]] doit être une table")
+    case_id = entry.get("id")
+    if not isinstance(case_id, str) or not _CASE_ID.fullmatch(case_id):
+        raise ValueError(f"{where} : case.id doit suivre [A-Za-z0-9._-]+")
+    where = f"{where} case {case_id}"
+    method = _lot_str(entry, "method", where)
+    if method not in LOT_METHODS:
+        raise ValueError(f"{where} : method {method!r} hors de {sorted(LOT_METHODS)}")
+    model = _lot_str(entry, "model", where)
+    if models is not None and model not in models:
+        raise ValueError(f"{where} : model {model!r} absent de models.toml")
+    prediction = entry.get("predicted_accuracy")
+    if (
+        not isinstance(prediction, int | float)
+        or isinstance(prediction, bool)
+        or not 0 <= prediction <= 100
+    ):
+        raise ValueError(f"{where} : predicted_accuracy doit être un nombre de 0 à 100")
+    known = {
+        "id",
+        "task",
+        "dataset",
+        "method",
+        "model",
+        "size",
+        "attempts",
+        "pass_budget",
+        "predicted_accuracy",
+    }
+    unknown = sorted(set(entry) - known)
+    if unknown:
+        raise ValueError(f"{where} : champs inconnus {unknown}")
+    return LotCase(
+        id=case_id,
+        task=_lot_str(entry, "task", where),
+        dataset=_lot_str(entry, "dataset", where),
+        method=method,
+        model=model,
+        attempts=_lot_int(entry, "attempts", where, 1),
+        predicted_accuracy=float(prediction),
+        size=_lot_int(entry, "size", where, 1) if "size" in entry else None,
+        pass_budget=_lot_int(entry, "pass_budget", where, 0) if "pass_budget" in entry else None,
+    )
+
+
+def lot_path(lot: int, lots_dir: Path | None = None) -> Path:
+    return Path(lots_dir or LOTS_DIR) / f"lot-{lot}.toml"
+
+
+def load_lot(
+    lot: int, lots_dir: Path | None = None, models: dict | None = None
+) -> LotConfig | None:
+    """`lot-N.toml` validé, ou `None` si le lot n'a pas de fichier (lot 1, jouet).
+
+    `models` : noms admis pour `case.model` (défaut : `models.toml`). `ValueError` qui nomme
+    le champ fautif si le fichier est invalide.
+    """
+    path = lot_path(lot, lots_dir)
+    if not path.is_file():
+        return None
+    raw = path.read_bytes()
+    where = path.name
+    data = tomllib.loads(raw.decode("utf-8"))
+    head = data.get("lot")
+    if not isinstance(head, dict):
+        raise ValueError(f"{where} : table [lot] absente")
+    lot_id = _lot_int(head, "id", where, 1)
+    if lot_id != lot:
+        raise ValueError(f"{where} : [lot].id = {lot_id} ≠ lot {lot}")
+    thresholds = data.get("thresholds", {})
+    if not isinstance(thresholds, dict):
+        raise ValueError(f"{where} : [thresholds] doit être une table")
+    entries = data.get("case")
+    if not isinstance(entries, list) or not entries:
+        raise ValueError(f"{where} : au moins une [[case]]")
+    if models is None:
+        models = load_models()
+    cases = tuple(_lot_case(entry, where, models) for entry in entries)
+    seen: set[str] = set()
+    for case in cases:
+        if case.id in seen:
+            raise ValueError(f"{where} : case.id {case.id!r} en double")
+        seen.add(case.id)
+    return LotConfig(
+        id=lot_id,
+        title=_lot_str(head, "title", where),
+        cap_usd=_positive_number(head, "cap_usd", where),
+        thresholds=dict(thresholds),
+        cases=cases,
+        sha256=hashlib.sha256(raw).hexdigest(),
+    )
+
+
+# --- fin du bloc fichiers de lot -----------------------------------------------------------------

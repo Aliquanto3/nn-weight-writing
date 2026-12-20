@@ -154,3 +154,84 @@ def test_session_command_refuses_invalid_size_target(
     assert cli.main(argv) == 2
     assert message in capsys.readouterr().err
     assert not (tmp_path / "ledger.csv").exists()
+
+
+# --- lot à fichier (4-1) ------------------------------------------------------------------------
+
+
+def lot_args(tmp_path, *extra: str) -> list[str]:
+    from conftest import write_lot_file
+
+    write_lot_file(tmp_path / "lots")
+    base = args(tmp_path, "--lots-dir", str(tmp_path / "lots"), *extra)
+    base[base.index("--lot") + 1] = "9"
+    return base
+
+
+def test_session_command_runs_a_lot_file_case(tmp_path, monkeypatch, capsys, claude_cwd_root):
+    setup(tmp_path, monkeypatch, claude_cwd_root)
+    calls = [["submit_rules", {"code": 'def predict(raw):\n    return "ok"\n'}]]
+    calls.append(["freeze", {"predicted_accuracy": 55}])
+    scenario(monkeypatch, tmp_path, {"turns": [{"id": "m1", "usage": {}, "calls": calls}]})
+    argv = lot_args(tmp_path, "--model", "sonnet-5.5", "--case", "toy-B-p0", "--attempt", "2")
+    argv.remove("--attempt")
+    argv.remove("1")  # --attempt 1 d'args() remplacé par --attempt 2
+    assert cli.main(argv) == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["reason"] == "frozen" and "-t2-" in summary["session_id"]
+    journal = (tmp_path / "runs" / "9" / summary["session_id"] / "journal.jsonl").read_text("utf-8")
+    opening = json.loads(journal.splitlines()[0])
+    assert (opening["case_id"], opening["pass_budget"], opening["schema_version"]) == (
+        "toy-B-p0",
+        0,
+        2,
+    )
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        ((), "--case obligatoire pour le lot 9 ; cases : toy-B-p0, toy-Alit-1e4"),
+        (("--case", "absente"), "case inconnue du lot 9 : absente"),
+        (
+            ("--case", "toy-Alit-1e4"),
+            "séance hors protocole du lot : --method B ≠ 'A-literal' attendu par la case",
+        ),
+    ],
+)
+def test_session_command_lot_file_refusals(tmp_path, capsys, extra, message):
+    assert cli.main(lot_args(tmp_path, "--model", "sonnet-5.5", *extra)) == 2
+    assert message in capsys.readouterr().err
+
+
+def test_session_command_case_mismatch_and_attempts(tmp_path, capsys):
+    argv = lot_args(tmp_path, "--model", "sonnet-5.5-api", "--case", "toy-B-p0")
+    assert cli.main(argv) == 2
+    assert "--model sonnet-5.5-api ≠ 'sonnet-5.5' attendu" in capsys.readouterr().err
+    argv = lot_args(tmp_path, "--model", "sonnet-5.5", "--case", "toy-B-p0")
+    argv[argv.index("--attempt") + 1] = "3"
+    assert cli.main(argv) == 2
+    assert "--attempt 3 hors de 1..2 (case toy-B-p0)" in capsys.readouterr().err
+    argv = lot_args(
+        tmp_path, "--model", "sonnet-5.5", "--case", "toy-B-p0", "--size-target", "10000"
+    )
+    assert cli.main(argv) == 2
+    assert "--size-target 10000 ≠ None attendu" in capsys.readouterr().err
+
+
+def test_session_command_case_refused_without_lot_file(tmp_path, capsys):
+    argv = args(tmp_path, "--model", "sonnet-5.5", "--case", "x", "--lots-dir", str(tmp_path))
+    assert cli.main(argv) == 2
+    assert "--case refusé : le lot 1 n'a pas de fichier de lot" in capsys.readouterr().err
+
+
+def test_session_command_invalid_lot_file(tmp_path, capsys):
+    from conftest import LOT9, write_lot_file
+
+    write_lot_file(tmp_path / "lots", LOT9.replace("pass_budget = 0", "pass_budget = -2"))
+    argv = args(tmp_path, "--model", "sonnet-5.5", "--lots-dir", str(tmp_path / "lots"))
+    argv[argv.index("--lot") + 1] = "9"
+    assert cli.main(argv) == 2
+    assert "fichier de lot refusé : lot-9.toml case toy-B-p0 : pass_budget" in (
+        capsys.readouterr().err
+    )

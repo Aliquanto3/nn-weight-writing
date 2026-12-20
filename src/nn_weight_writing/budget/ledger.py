@@ -176,11 +176,21 @@ def append(
     return row
 
 
-def cap_errors(rows: list[LedgerRow], lot: int, amount: float, config: ProtocolConfig) -> list[str]:
-    """Facturé + réservations ouvertes + `amount` ≤ plafond, pour le lot et pour le projet."""
+def cap_errors(
+    rows: list[LedgerRow],
+    lot: int,
+    amount: float,
+    config: ProtocolConfig,
+    lot_cap_usd: float | None = None,
+) -> list[str]:
+    """Facturé + réservations ouvertes + `amount` ≤ plafond, pour le lot et pour le projet.
+
+    `lot_cap_usd` : plafond du fichier de lot (story 4-1), prioritaire sur `protocol.toml`.
+    """
     errors = []
+    lot_cap = config.lot_cap_usd(lot) if lot_cap_usd is None else lot_cap_usd
     for label, cap, current in (
-        (f"lot {lot}", config.lot_cap_usd(lot), spend(rows, lot)),
+        (f"lot {lot}", lot_cap, spend(rows, lot)),
         ("projet", config.project_cap_usd, spend(rows)),
     ):
         total = round(current.committed_usd + amount, 6)
@@ -198,18 +208,22 @@ def reserve(
     amount: float,
     config: ProtocolConfig,
     path: Path | None = None,
+    *,
+    lot_cap_usd: float | None = None,
 ) -> LedgerRow:
     """Ligne `reserved` si les plafonds le permettent, sinon `BudgetRefused`.
 
     Une séance par abonnement réserve 0 $ : la vérification des plafonds ne la bloque pas.
+    `lot_cap_usd` : plafond du fichier de lot, prioritaire sur `protocol.toml` pour ce lot.
     """
-    config.lot_cap_usd(lot)
+    if lot_cap_usd is None:
+        config.lot_cap_usd(lot)
 
     def check(rows: list[LedgerRow]) -> None:
         if any(r.session_id == session_id for r in rows):
             raise BudgetRefused(f"séance déjà inscrite au registre : {session_id}")
         if amount > 0:
-            errors = cap_errors(rows, lot, amount, config)
+            errors = cap_errors(rows, lot, amount, config, lot_cap_usd)
             if errors:
                 raise BudgetRefused("; ".join(errors) + " : décision d'Anaël requise")
 

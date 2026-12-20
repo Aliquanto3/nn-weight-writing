@@ -57,8 +57,12 @@ def make_service(tmp_path, protocol):
     """Fabrique un service neuf pour une méthode, avec son paquet matérialisé."""
     counter = iter(range(1000))
 
-    def factory(method: str, config=None, size_target: int | None = None) -> ToolService:
-        """Séance A sans `size_target` : ouverte à 10⁴ puis fenêtre levée (réseaux jouets)."""
+    def factory(
+        method: str, config=None, size_target: int | None = None, **lot_fields
+    ) -> ToolService:
+        """Séance A sans `size_target` : ouverte à 10⁴ puis fenêtre levée (réseaux jouets).
+
+        `lot_fields` : `lot_file_sha256`, `case_id`, `pass_budget` d'un lot à fichier (4-1)."""
         run_dir = tmp_path / f"toy-{method}-test-t1-{next(counter)}"
         source = write_examples(tmp_path / "examples.jsonl", EXAMPLES)
         materialize_bundle(
@@ -83,6 +87,7 @@ def make_service(tmp_path, protocol):
             sampling={"temperature": 1.0},
             effort="medium",
             size_target=size_target if size_target or method == "B" else 10_000,
+            **lot_fields,
         )
         service = ToolService(run_dir, LenCodec(), info, config or protocol)
         if size_target is None:
@@ -238,3 +243,48 @@ def read_journal(run_dir: Path) -> list[dict]:
     return [
         json.loads(line) for line in (run_dir / "journal.jsonl").read_text("utf-8").splitlines()
     ]
+
+
+# --- Fichiers de lot (4-1) ----------------------------------------------------------------------
+
+LOT9 = """\
+[lot]
+id = 9
+title = "Lot de test"
+cap_usd = 15.0
+
+[thresholds]
+min_gain_pp = 5.0
+note = "seuil de test"
+
+[[case]]
+id = "toy-B-p0"
+task = "toy"
+dataset = "toy"
+method = "B"
+model = "sonnet-5.5"
+attempts = 2
+pass_budget = 0
+predicted_accuracy = 80.0
+
+[[case]]
+id = "toy-Alit-1e4"
+task = "toy"
+dataset = "toy"
+method = "A-literal"
+model = "sonnet-5.5-api"
+size = 10000
+attempts = 3
+predicted_accuracy = 65
+"""
+
+
+def write_lot_file(directory: Path, text: str = LOT9, lot: int = 9) -> Path:
+    """Fichier de lot de test `lot-N.toml` (jamais sous `config/lots/`)."""
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"lot-{lot}.toml"
+    path.write_text(text, "utf-8")
+    return path
+
+
+LOT_MODELS = {"sonnet-5.5": None, "fake-model": None, "sonnet-5.5-api": None}

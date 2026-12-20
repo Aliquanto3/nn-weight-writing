@@ -102,17 +102,56 @@ TOOLS: tuple[ToolSpec, ...] = (
 
 TOOLS_BY_NAME: dict[str, ToolSpec] = {tool.name: tool for tool in TOOLS}
 
+# Lot à fichier (story 4-1) : freeze exige l'exactitude attendue par l'agent sur le réservé.
+PREDICTION_FIELD = "predicted_accuracy"
+PREDICTION_MIN, PREDICTION_MAX = 0.0, 100.0
+_PREDICTION_DESCRIPTION = (
+    " Dans ce lot, predicted_accuracy est obligatoire : l'exactitude (en %, de 0 à 100) que tu "
+    "attends sur le jeu d'évaluation réservé, que tu ne vois pas ; elle est journalisée avant "
+    "le gel."
+)
 
-def tools_for(method: Method | str) -> tuple[ToolSpec, ...]:
-    """Le catalogue est le même pour tous ; chaque outil déclare ses méthodes autorisées."""
+
+def _with_prediction(tool: ToolSpec) -> ToolSpec:
+    """freeze d'un lot à fichier : `predicted_accuracy` ajouté au schéma et à la description."""
+    if tool.name != "freeze":
+        return tool
+    schema = {
+        **tool.input_schema,
+        "properties": {
+            **tool.input_schema["properties"],
+            PREDICTION_FIELD: {
+                "type": "number",
+                "minimum": PREDICTION_MIN,
+                "maximum": PREDICTION_MAX,
+            },
+        },
+        "required": [*tool.input_schema["required"], PREDICTION_FIELD],
+    }
+    return ToolSpec(
+        tool.name,
+        tool.description + _PREDICTION_DESCRIPTION,
+        schema,
+        tool.methods,
+        tool.mutates_production,
+    )
+
+
+def tools_for(method: Method | str, prediction: bool = False) -> tuple[ToolSpec, ...]:
+    """Le catalogue est le même pour tous ; chaque outil déclare ses méthodes autorisées.
+
+    `prediction` : séance d'un lot à fichier (freeze exige `predicted_accuracy`).
+    """
     method = Method(method)
-    return tuple(tool for tool in TOOLS if method in tool.methods)
+    tools = tuple(tool for tool in TOOLS if method in tool.methods)
+    return tuple(map(_with_prediction, tools)) if prediction else tools
 
 
-def catalogue(method: Method | str) -> tuple[ToolSchema, ...]:
+def catalogue(method: Method | str, prediction: bool = False) -> tuple[ToolSchema, ...]:
     """Outils exposés au modèle, identiques pour le pilote API et le serveur MCP (AD-15)."""
     return tuple(
-        ToolSchema(tool.name, tool.description, tool.input_schema) for tool in tools_for(method)
+        ToolSchema(tool.name, tool.description, tool.input_schema)
+        for tool in tools_for(method, prediction)
     )
 
 
@@ -121,6 +160,7 @@ _TYPES = {
     "array": list,
     "string": str,
     "integer": int,
+    "number": int | float,
 }
 
 
@@ -144,6 +184,8 @@ def argument_errors(schema: dict, arguments: object) -> list[str]:
             continue
         if "minimum" in rule and value < rule["minimum"]:
             errors.append(f"{key} : minimum {rule['minimum']}")
+        if "maximum" in rule and value > rule["maximum"]:
+            errors.append(f"{key} : maximum {rule['maximum']}")
         if "minLength" in rule and len(value) < rule["minLength"]:
             errors.append(f"{key} : trop court")
         if "maxLength" in rule and len(value) > rule["maxLength"]:

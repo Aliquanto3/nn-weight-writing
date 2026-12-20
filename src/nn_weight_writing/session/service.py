@@ -8,6 +8,7 @@ autre fil que le lecteur du flux.
 
 from __future__ import annotations
 
+import math
 import re
 import threading
 import time
@@ -20,11 +21,13 @@ import numpy as np
 from nn_weight_writing import sandbox
 from nn_weight_writing.config import ProtocolConfig, load_protocol
 from nn_weight_writing.journal.schema import (
+    LOT_FILE_SCHEMA_VERSION,
     EndEvent,
     FreezeEvent,
     ModelCallEvent,
     OpenEvent,
     PassEvent,
+    PredictionEvent,
     RefusalEvent,
     ScriptRunEvent,
     ToolCallEvent,
@@ -36,6 +39,9 @@ from nn_weight_writing.sandbox.audit import audit
 from nn_weight_writing.sandbox.filter import Profile
 from nn_weight_writing.session.refusals import EndReason, RefusalCode
 from nn_weight_writing.session.tools import (
+    PREDICTION_FIELD,
+    PREDICTION_MAX,
+    PREDICTION_MIN,
     TOOLS_BY_NAME,
     Method,
     argument_errors,
@@ -103,6 +109,11 @@ class OpenInfo:
     size_target: int | None = None
     max_tokens: int | None = None
     call_timeout_s: float | None = None
+    # Lot à fichier (story 4-1) : empreinte de `lot-N.toml`, case jouée et budget de passes
+    # effectif de la case (0 admis). Sans `lot_file_sha256`, séance d'avant la story 4-1.
+    lot_file_sha256: str | None = None
+    case_id: str | None = None
+    pass_budget: int | None = None
 
 
 class ToolRefusal(Exception):
@@ -132,6 +143,13 @@ class ToolService:
         check_size_target(self.method, info.size_target)
         self.size_target = info.size_target
         self.frozen_dir = self.run_dir / FROZEN_DIR
+        # Lot à fichier : prédiction exigée au gel, budget de la case, journal en version 2.
+        self.requires_prediction = info.lot_file_sha256 is not None
+        if info.pass_budget is not None and not self.requires_prediction:
+            raise ValueError("budget de passes de case sans fichier de lot")
+        self.pass_budget = self.config.pass_budget if info.pass_budget is None else info.pass_budget
+        if type(self.pass_budget) is not int or self.pass_budget < 0:
+            raise ValueError(f"budget de passes invalide : {self.pass_budget!r}")
         self.passes_used = 0
         self.freeze_attempts = 0
         self.ended = False
@@ -158,9 +176,12 @@ class ToolService:
         self.script: str | None = None
         self.rules: str | None = None
         self._inputs: np.ndarray | None = None
-        self.journal = JournalWriter(
-            self.run_dir / JOURNAL_FILE, self.config.journal_schema_version
+        schema_version = (
+            LOT_FILE_SCHEMA_VERSION
+            if self.requires_prediction
+            else self.config.journal_schema_version
         )
+        self.journal = JournalWriter(self.run_dir / JOURNAL_FILE, schema_version)
         self.journal.write(
             OpenEvent(
                 session_id=self.run_dir.name,
@@ -173,7 +194,7 @@ class ToolService:
                 provider=info.provider,
                 attempt=info.attempt,
                 seed=info.seed,
-                pass_budget=self.config.pass_budget,
+                pass_budget=self.pass_budget,
                 size_target=info.size_target,
                 max_tokens=info.max_tokens,
                 call_timeout_s=info.call_timeout_s,
@@ -181,6 +202,8 @@ class ToolService:
                 system_prompt_sha256=info.system_prompt_sha256,
                 sampling=dict(info.sampling),
                 effort=info.effort,
+                lot_file_sha256=info.lot_file_sha256,
+                case_id=info.case_id,
             )
         )
 
@@ -188,7 +211,7 @@ class ToolService:
 
     @property
     def passes_remaining(self) -> int:
-        return max(self.config.pass_budget - self.passes_used, 0)
+        return max(self.pass_budget - self.passes_used, 0)
 
     @property
     def totals(self) -> dict:
@@ -264,10 +287,15 @@ class ToolService:
                 RefusalCode.METHOD_NOT_ALLOWED,
                 f"{tool} n'est pas ouvert à la méthode {self.method}",
             )
-        errors = argument_errors(spec.input_schema, arguments)
+        checked = arguments
+        if tool == "freeze" and self.requires_prediction and isinstance(arguments, dict):
+            # La prédiction est jugée par freeze (refus nommé, tentative décomptée).
+            checked = {k: v for k, v in arguments.items() if k != PREDICTION_FIELD}
+        errors = argument_errors(spec.input_schema, checked)
         if errors:
             raise ToolRefusal(RefusalCode.INVALID_ARGUMENTS, "; ".join(errors))
-        if spec.mutates_production and self.passes_used >= self.config.pass_budget:
+        # Budget nul (lot à fichier) : aucune « dernière passe », la production reste modifiable.
+        if spec.mutates_production and 0 < self.pass_budget <= self.passes_used:
             raise ToolRefusal(
                 RefusalCode.MUTATION_AFTER_BUDGET,
                 "budget de passes épuisé : seul freeze reste permis",
@@ -390,10 +418,14 @@ class ToolService:
         return {"ok": True}
 
     def _tool_run_on_examples(self) -> dict:
-        if self.passes_used >= self.config.pass_budget:
+        if self.passes_used >= self.pass_budget:
+            if self.pass_budget == 0:
+                raise ToolRefusal(
+                    RefusalCode.PASS_BUDGET_EXHAUSTED, "budget de 0 passe : aucune passe permise"
+                )
             raise ToolRefusal(
                 RefusalCode.PASS_BUDGET_EXHAUSTED,
-                f"{self.config.pass_budget} passes consommées : seul freeze reste permis",
+                f"{self.pass_budget} passes consommées : seul freeze reste permis",
             )
         self.passes_used += 1  # décompte avant exécution (AD-6)
         valid, outputs, error = self._execute()
@@ -414,13 +446,16 @@ class ToolService:
             "error": error,
         }
 
-    def _tool_freeze(self, blocks: list | None = None) -> dict:
+    def _tool_freeze(self, blocks: list | None = None, predicted_accuracy: object = None) -> dict:
         self.freeze_attempts += 1
         if self.freeze_attempts > self.config.max_freeze_attempts:
             raise ToolRefusal(
                 RefusalCode.FREEZE_ATTEMPTS_EXHAUSTED,
                 f"au plus {self.config.max_freeze_attempts} tentatives de gel",
             )
+        prediction = None
+        if self.requires_prediction:
+            prediction = self._check_prediction(predicted_accuracy)
         if self.method is Method.B:
             if blocks is not None:
                 raise ToolRefusal(RefusalCode.INVALID_BLOCKS, "B se gèle sans blocs")
@@ -430,9 +465,30 @@ class ToolService:
             self._check_a_production()
             self._check_blocks(blocks)
         valid, _, _ = self._execute()  # ne consomme pas de passe, rien n'est renvoyé
+        if prediction is not None:
+            # Scellée avant le gel : l'événement `prediction` précède toujours `freeze`.
+            self.journal.write(PredictionEvent(predicted_accuracy=prediction))
         self._write_frozen(blocks, valid)
         self._end_after_call = True
         return {"frozen": True}
+
+    @staticmethod
+    def _check_prediction(value: object) -> float:
+        if value is None:
+            raise ToolRefusal(
+                RefusalCode.PREDICTION_MISSING,
+                f"{PREDICTION_FIELD} obligatoire : exactitude attendue sur le réservé, en %",
+            )
+        if (
+            type(value) not in (int, float)
+            or not math.isfinite(value)
+            or not PREDICTION_MIN <= value <= PREDICTION_MAX
+        ):
+            raise ToolRefusal(
+                RefusalCode.PREDICTION_INVALID,
+                f"{PREDICTION_FIELD} doit être un nombre de 0 à 100 : {value!r}"[:200],
+            )
+        return float(value)
 
     # --- Production ------------------------------------------------------------------------
 

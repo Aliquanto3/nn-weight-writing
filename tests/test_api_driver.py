@@ -379,3 +379,100 @@ def test_toy_session_through_api_driver(tmp_path, protocol, task_name):
     )
     assert (score.n, score.accuracy) == (64, 1.0)
     assert [r.status for r in ledger.read(tmp_path / "ledger.csv")] == ["reserved", "closed"]
+
+
+# --- lot à fichier (4-1) ------------------------------------------------------------------------
+
+
+def _lot9(tmp_path):
+    from conftest import LOT_MODELS, write_lot_file
+
+    from nn_weight_writing.config import load_lot
+
+    write_lot_file(tmp_path / "lots")
+    return load_lot(9, tmp_path / "lots", LOT_MODELS)
+
+
+def test_lot_file_protocol_identity_across_drivers(session_env, monkeypatch):
+    """CAP-3 : même prompt et même catalogue (freeze avec prédiction) pour les deux pilotes."""
+    lot = _lot9(session_env.tmp)
+    kwargs = {"method": "B", "lot": 9, "lot_config": lot, "case_id": "toy-B-p0"}
+    provider = FakeProvider([reply("fin")])
+    api = session_env.run(fake_model(), provider=provider, **kwargs)
+    request = provider.requests[0]
+    capture = scenario(monkeypatch, session_env.tmp, {"result": {"result": "fin"}})
+    claude = session_env.run(claude_model(), **kwargs)
+    seen = json.loads(capture.read_text("utf-8"))
+    expected = prompt.system_prompt("B", 0, None, prediction=True)
+    assert request.system == seen["system_prompt"] == expected
+    assert expected.startswith(prompt.system_prompt("B", 0))
+    assert "freeze exige predicted_accuracy" in expected and "0 passe" in expected
+    tools = [(t.name, t.description, t.input_schema) for t in catalogue("B", prediction=True)]
+    assert [(t.name, t.description, t.input_schema) for t in request.tools] == tools
+    assert [(t["name"], t["description"], t["input_schema"]) for t in seen["tools"]] == tools
+    for outcome in (api, claude):
+        opening = read_journal(outcome.run_dir)[0]
+        assert opening["schema_version"] == 2
+        assert (opening["pass_budget"], opening["case_id"], opening["lot_file_sha256"]) == (
+            0,
+            "toy-B-p0",
+            lot.sha256,
+        )
+        assert opening["system_prompt_sha256"] == prompt.sha256_text(expected)
+        assert outcome.run_dir.parent.name == "9"
+
+
+def test_lot_file_session_freezes_with_prediction(session_env):
+    lot = _lot9(session_env.tmp)
+    provider = FakeProvider(
+        [
+            reply(calls=[("submit_rules", {"code": RULES})], usage=CALL_USAGE),
+            reply(calls=[("run_on_examples", {})], usage=CALL_USAGE),
+            reply(calls=[("freeze", {})], usage=CALL_USAGE),
+            reply(calls=[("freeze", {"predicted_accuracy": 61.5})], usage=CALL_USAGE),
+        ]
+    )
+    outcome = session_env.run(
+        fake_model(), method="B", provider=provider, lot=9, lot_config=lot, case_id="toy-B-p0"
+    )
+    assert outcome.reason == "frozen"
+    records = read_journal(outcome.run_dir)
+    types = [r["type"] for r in records]
+    assert [r["code"] for r in records if r["type"] == "refusal"] == [
+        "pass_budget_exhausted",
+        "prediction_missing",
+    ]
+    assert types.index("prediction") == types.index("freeze") - 1
+    assert records[types.index("prediction")]["predicted_accuracy"] == 61.5
+    assert records[-1]["passes_used"] == 0
+    rows = ledger.read(session_env.ledger)
+    assert [(r.lot, r.status) for r in rows] == [(9, "reserved"), (9, "closed")]
+
+
+def test_lot_file_cap_replaces_protocol_cap(session_env):
+    """Plafond du lot : `cap_usd` du fichier (lot 9 absent de protocol.toml)."""
+    from conftest import LOT9, LOT_MODELS, write_lot_file
+
+    from nn_weight_writing.config import load_lot
+
+    path = write_lot_file(
+        session_env.tmp / "small", LOT9.replace("cap_usd = 15.0", "cap_usd = 6.0")
+    )
+    lot = load_lot(9, path.parent, LOT_MODELS)
+    kwargs = {"method": "B", "lot": 9, "lot_config": lot, "case_id": "toy-B-p0"}
+    first = session_env.run(fake_model(), provider=FakeProvider([reply("fin")]), **kwargs)
+    assert first.reason == "pass_budget"  # réservation de 5 $ admise sous 6 $
+    # 1,5 $ facturé de plus : 1,5 + 5 $ réservés > 6 $, refus (le lot 9 a son plafond).
+    ledger.append(
+        ledger.LedgerRow("t", "x", 9, ledger.Status.CLOSED, billed_usd=1.5), session_env.ledger
+    )
+    with pytest.raises(ledger.BudgetRefused, match="plafond lot 9 .* > 6.00 \\$"):
+        session_env.run(fake_model(), provider=FakeProvider(freeze_script()), attempt=2, **kwargs)
+
+
+def test_case_id_required_with_lot_file_and_refused_without(session_env):
+    lot = _lot9(session_env.tmp)
+    with pytest.raises(ValueError, match="case inconnue du lot 9"):
+        session_env.run(fake_model(), method="B", lot=9, lot_config=lot, case_id=None)
+    with pytest.raises(ValueError, match="sans fichier"):
+        session_env.run(fake_model(), method="B", case_id="toy-B-p0")

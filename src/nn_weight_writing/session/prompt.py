@@ -73,12 +73,35 @@ def _size_line(size_target: int) -> str:
     )
 
 
-def system_prompt(method: Method | str, pass_budget: int, size_target: int | None = None) -> str:
+# Lot à fichier (story 4-1) : prédiction exigée au gel ; budget nul annoncé sans ambiguïté.
+_PREDICTION = """\
+Prédiction : au gel, freeze exige predicted_accuracy, l'exactitude (en %, de 0 à 100) que tu \
+attends sur le jeu d'évaluation réservé, que tu ne vois jamais. Elle est journalisée avant le \
+gel et comparée ensuite à la mesure ; elle ne donne accès à aucune donnée.
+"""
+
+_ZERO_BUDGET = """\
+Budget de cette séance : 0 passe. run_on_examples reste au catalogue mais tout appel est \
+refusé : tu gèles sans avoir vu de sortie.
+"""
+
+
+def system_prompt(
+    method: Method | str,
+    pass_budget: int,
+    size_target: int | None = None,
+    prediction: bool = False,
+) -> str:
+    """`prediction` : séance d'un lot à fichier ; sans lui, le texte d'avant la story 4-1."""
     method = Method(method)
     check_size_target(method, size_target)
     text = _COMMON.format(pass_budget=pass_budget) + "\n" + _METHODS[method]
     if size_target is not None:
         text += "\n" + _size_line(size_target)
+    if pass_budget == 0:
+        text += "\n" + _ZERO_BUDGET
+    if prediction:
+        text += "\n" + _PREDICTION
     return text
 
 

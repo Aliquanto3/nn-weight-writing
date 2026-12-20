@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from nn_weight_writing.budget import ledger
-from nn_weight_writing.config import ModelConfig, Price, ProtocolConfig
+from nn_weight_writing.config import LotConfig, ModelConfig, Price, ProtocolConfig
 from nn_weight_writing.journal.reader import find_last
 from nn_weight_writing.providers.types import ModelProvider
 from nn_weight_writing.session import prompt
@@ -88,15 +88,32 @@ def run_session(
     claude_cwd_root: Path | None = None,
     now: datetime | None = None,
     size_target: int | None = None,
+    lot_config: LotConfig | None = None,
+    case_id: str | None = None,
 ) -> SessionOutcome:
-    """Mène une séance ; `ledger.BudgetRefused` si les plafonds refusent l'ouverture."""
+    """Mène une séance ; `ledger.BudgetRefused` si les plafonds refusent l'ouverture.
+
+    `lot_config` (lot à fichier, story 4-1) : `case_id` obligatoire ; budget de passes de la
+    case, prédiction exigée au gel, plafond `cap_usd` du fichier.
+    """
     check_size_target(method, size_target)
+    case = None
+    if lot_config is not None:
+        if lot_config.id != lot:
+            raise ValueError(f"fichier du lot {lot_config.id} pour le lot {lot}")
+        case = lot_config.case(case_id) if case_id else None
+        if case is None:
+            raise ValueError(f"case inconnue du lot {lot} : {case_id!r}")
+    elif case_id is not None:
+        raise ValueError(f"lot {lot} sans fichier : pas de case")
+    pass_budget = protocol.pass_budget if case is None else case.effective_pass_budget(protocol)
     session_id = make_session_id(
         task.name, method, model.name, attempt, now or datetime.now(UTC), size_target
     )
     run_dir = Path(runs_dir or RUNS_DIR) / str(lot) / session_id
     max_session = protocol.max_session_usd if model.billed else 0.0
-    ledger.reserve(session_id, lot, max_session, protocol, ledger_path)
+    lot_cap = None if lot_config is None else lot_config.cap_usd
+    ledger.reserve(session_id, lot, max_session, protocol, ledger_path, lot_cap_usd=lot_cap)
     service: ToolService | None = None
     detail: str | None = None
     try:
@@ -108,7 +125,9 @@ def run_session(
             encoder=task.codec.encoder_id,
             vocabulary=list(task.vocabulary),
         )
-        system = prompt.system_prompt(method, protocol.pass_budget, size_target)
+        system = prompt.system_prompt(
+            method, pass_budget, size_target, prediction=lot_config is not None
+        )
         system_path = run_dir / prompt.SYSTEM_PROMPT_FILE
         system_path.write_bytes(system.encode("utf-8"))
         provider_name = provider.name if provider is not None else model.provider
@@ -135,6 +154,9 @@ def run_session(
             size_target=size_target,
             max_tokens=model.max_tokens if api else None,
             call_timeout_s=call_timeout,
+            lot_file_sha256=None if lot_config is None else lot_config.sha256,
+            case_id=None if case is None else case.id,
+            pass_budget=None if case is None else pass_budget,
         )
         service = ToolService(run_dir, task.codec, info, protocol)
         task_text = prompt.task_message(bundle)

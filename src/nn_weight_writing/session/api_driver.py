@@ -103,7 +103,7 @@ class ApiLoopDriver:
         task_text: str,
         max_session_usd: float,
     ) -> tuple[EndReason, str | None]:
-        tools = catalogue(service.method)
+        tools = catalogue(service.method, service.requires_prediction)
         messages: list[Message] = [Message("user", (TextPart(task_text),))]
         sent = 0
         timeout_s = service.config.session_timeout_s

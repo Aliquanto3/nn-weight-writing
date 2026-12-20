@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import json
 import subprocess
 
 import pytest
@@ -455,4 +456,141 @@ def test_reader_admits_model_call_without_cache_write_1h(tmp_path):
     del call["exchange"]
     path.write_text(json.dumps({**base, **call}) + "\n", "utf-8")
     with pytest.raises(JournalError, match="champs manquants"):
+        list(read_records(path))
+
+
+# --- lot à fichier : budget 0 et prédiction scellée (4-1) -----------------------------------------
+
+LOT_SHA = "9" * 64
+
+
+def lot_service(make_service, method="B", pass_budget=0):
+    return make_service(
+        method, lot_file_sha256=LOT_SHA, case_id="toy-B-p0", pass_budget=pass_budget
+    )
+
+
+def test_zero_budget_refuses_passes_and_freezes_with_prediction(make_service):
+    service = lot_service(make_service)
+    assert service.call("submit_rules", {"code": RULES}) == {
+        "ok": True
+    }  # pas de « dernière passe »
+    refused = service.call("run_on_examples")
+    assert refused == {
+        "refused": "pass_budget_exhausted",
+        "detail": "budget de 0 passe : aucune passe permise",
+    }
+    assert service.passes_used == 0 and service.passes_remaining == 0
+    assert service.call("freeze", {"predicted_accuracy": 72.5}) == {"frozen": True}
+    records = list(read_records(service.run_dir / "journal.jsonl"))
+    assert {r["schema_version"] for r in records} == {2}
+    opening = records[0]
+    assert (opening["pass_budget"], opening["case_id"], opening["lot_file_sha256"]) == (
+        0,
+        "toy-B-p0",
+        LOT_SHA,
+    )
+    types = [r["type"] for r in records]
+    assert "pass" not in types
+    assert refusals(service) == ["pass_budget_exhausted"]
+    assert types.index("prediction") == types.index("freeze") - 1
+    prediction = records[types.index("prediction")]
+    assert prediction["predicted_accuracy"] == 72.5 and prediction["ts"].endswith("Z")
+    assert types[-1] == "end" and records[-1]["passes_used"] == 0
+
+
+def test_lot_case_budget_other_than_protocol(make_service):
+    service = lot_service(make_service, pass_budget=2)
+    service.call("submit_rules", {"code": RULES})
+    assert [service.call("run_on_examples")["remaining"] for _ in range(2)] == [1, 0]
+    assert service.call("run_on_examples")["refused"] == RefusalCode.PASS_BUDGET_EXHAUSTED
+    assert service.call("submit_rules", {"code": RULES})["refused"] == (
+        RefusalCode.MUTATION_AFTER_BUDGET
+    )
+    assert journal_records(service)[0]["pass_budget"] == 2
+
+
+@pytest.mark.parametrize(
+    ("arguments", "code"),
+    [
+        ({}, "prediction_missing"),
+        ({"predicted_accuracy": None}, "prediction_missing"),
+        ({"predicted_accuracy": 100.01}, "prediction_invalid"),
+        ({"predicted_accuracy": -1}, "prediction_invalid"),
+        ({"predicted_accuracy": "80"}, "prediction_invalid"),
+        ({"predicted_accuracy": True}, "prediction_invalid"),
+        ({"predicted_accuracy": float("nan")}, "prediction_invalid"),
+    ],
+)
+def test_freeze_without_valid_prediction_refused(make_service, arguments, code):
+    service = lot_service(make_service)
+    service.call("submit_rules", {"code": RULES})
+    result = service.call("freeze", arguments)
+    assert result["refused"] == code
+    assert service.freeze_attempts == 1 and service.passes_used == 0
+    assert not service.frozen and not service.frozen_dir.exists()
+    types = [r["type"] for r in journal_records(service)]
+    assert "freeze" not in types and "prediction" not in types
+    assert refusals(service) == [code]
+    # Refus décompté : deux autres tentatives, la troisième seulement réussit.
+    service.call("freeze", arguments)
+    assert service.call("freeze", {"predicted_accuracy": 0}) == {"frozen": True}
+    assert [
+        r["predicted_accuracy"] for r in journal_records(service) if r["type"] == "prediction"
+    ] == [0.0]
+
+
+def test_prediction_refusal_counts_toward_freeze_attempts(make_service, protocol):
+    service = lot_service(make_service)
+    service.call("submit_rules", {"code": RULES})
+    for _ in range(protocol.max_freeze_attempts):
+        service.call("freeze", {})
+    result = service.call("freeze", {"predicted_accuracy": 50})
+    assert result["refused"] == RefusalCode.FREEZE_ATTEMPTS_EXHAUSTED
+
+
+def test_lot_freeze_a_literal_checks_other_arguments(make_service):
+    service = make_service(
+        "A-literal", lot_file_sha256=LOT_SHA, case_id="toy-Alit-1e4", pass_budget=20
+    )
+    write_literal_network(service)
+    assert service.call("freeze", {"predicted_accuracy": 50, "other": 1})["refused"] == (
+        RefusalCode.INVALID_ARGUMENTS
+    )
+    assert service.call("freeze", {"blocks": BLOCKS, "predicted_accuracy": 50}) == {"frozen": True}
+
+
+def test_lot_without_file_unchanged(make_service):
+    """Sans fichier de lot : predicted_accuracy inconnu, journal v1 sans champs de lot."""
+    service = make_service("B")
+    assert not service.requires_prediction and service.pass_budget == 20
+    service.call("submit_rules", {"code": RULES})
+    refused = service.call("freeze", {"predicted_accuracy": 50})
+    assert refused == {
+        "refused": "invalid_arguments",
+        "detail": "argument inconnu : predicted_accuracy",
+    }
+    assert service.freeze_attempts == 0
+    assert service.call("freeze", {}) == {"frozen": True}
+    records = journal_records(service)
+    assert {r["schema_version"] for r in records} == {1}
+    assert "case_id" not in records[0] and "lot_file_sha256" not in records[0]
+    assert "prediction" not in [r["type"] for r in records]
+
+
+def test_case_budget_without_lot_file_refused(make_service):
+    with pytest.raises(ValueError, match="sans fichier de lot"):
+        make_service("B", pass_budget=0)
+
+
+def test_reader_accepts_versions_1_and_2_only(tmp_path):
+    from nn_weight_writing.journal.reader import JournalError
+
+    base = {"seq": 0, "ts": "2026-12-20T00:00:00Z", "type": "prediction", "predicted_accuracy": 5}
+    path = tmp_path / "journal.jsonl"
+    for version in (1, 2):
+        path.write_text(json.dumps({**base, "schema_version": version}) + "\n", "utf-8")
+        assert [r["predicted_accuracy"] for r in read_records(path)] == [5]
+    path.write_text(json.dumps({**base, "schema_version": 3}) + "\n", "utf-8")
+    with pytest.raises(JournalError, match="schema_version 3"):
         list(read_records(path))
