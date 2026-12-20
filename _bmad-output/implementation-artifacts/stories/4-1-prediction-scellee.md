@@ -110,3 +110,13 @@ CI de branche : déclenchée par la PR seulement, branche non poussée (consigne
 - Complexité : 0 constat (le contrôle d'unicité lit la première ligne de chaque journal du lot, une fois par ouverture).
 
 Protocole vérifié : aucun score renvoyé (freeze renvoie `{"frozen": true}`, refus de prédiction sans mesure), aucune passe à budget 0, `config/protocol.toml` inchangé, lot sans fichier inchangé (journal v1, prompt, catalogue).
+
+### Passe 2 (2026-12-20, SHA revu 4799c2b, CI verte)
+
+Relecture limitée au correctif de la passe 1 (`2997ba8..4799c2b`) ; base `origin/main` 4d19d21, à jour. CI de PR verte sur les trois OS.
+
+- (a) vérifié : `_check_prediction` lève avant le scellement (prédiction absente ou invalide, dont 10**400 et booléens), et l'épuisement des tentatives de gel est contrôlé avant ; seule la première prédiction valide est écrite, `collect` n'en lit donc qu'une.
+- (b) vérifié : `frozen_case_session` ne fait que lire (`open` en lecture), ignore les séances sans `freeze` (rejouables), les autres cases et tentatives, et les lignes tronquées.
+- (c) vérifié : `load_lot` rend `None` avant toute lecture de `protocol.toml`, contrôle d'unicité, prédiction et colonnes de rapport conditionnés au fichier de lot ; le paragraphe budget 0 n'apparaît que pour `pass_budget == 0`, impossible sans fichier de lot.
+- Nit · low · revue · rejeté · la ligne Complexité de la passe 1 dit « première ligne » : pour la case cherchée, le journal est lu jusqu'au `freeze` ; reste linéaire, une fois par ouverture, sans impact.
+- Complexité : 0 constat.
