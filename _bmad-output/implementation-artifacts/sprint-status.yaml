@@ -4,7 +4,7 @@
 project: nn-weight-writing
 tracking_system: file-system
 story_location: _bmad-output/implementation-artifacts/stories
-last_updated: 2026-12-20 17:18
+last_updated: 2026-12-21 09:06
 
 development_status:
   epic-1: done
@@ -26,13 +26,13 @@ development_status:
   1-14-mesures-rapport-lot1-v0-1-0: done
   epic-1-retrospective: optional
   epic-2: backlog
-  2-1-jeux-images-vision-harnais: backlog
-  2-2-temoins-c-methode-e-images: backlog
-  2-3-seances-a-b-images: backlog
-  2-4-echelle-tailles-mnist: backlog
-  2-5-rapport-lot2-v0-2-0: backlog
+  2-1-jeux-fashion-digits8-harnais: backlog
+  2-2-temoins-c-centroide-lot10: backlog
+  2-3-seances-a-b-methode-e-lot10: backlog
+  # 2-4 (échelle de tailles) retirée le 2026-12-21 (Anaël) : constat de limite dans le rapport 2-5
+  2-5-rapport-lot2-v0-3-0: backlog
   epic-2-retrospective: optional
-  epic-3: backlog
+  epic-3: backlog  # lot 3 non lancé, condition 2 hors d'atteinte (décision du 2026-12-21)
   3-1-taches-algorithmiques-temoins: backlog
   3-2-seances-transformer-ecrit-rapport-lot3: backlog
   epic-3-retrospective: optional

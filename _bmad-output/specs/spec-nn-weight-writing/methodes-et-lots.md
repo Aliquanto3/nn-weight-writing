@@ -38,7 +38,7 @@ Mesures de chaque case : exactitude sur le jeu réservé, robustesse hors distri
 
 Hypothèse testée : « l'écriture cale sur les tâches perceptives ». Le lot reprend la ligne de base publiée par Goworek et al. (arXiv 2611.21449, § 3.1 : MNIST 28×28, réseau 784 → 32 → 32 → 10, une réponse sans outil ni image, 49,6 % en moyenne sur 3 essais ; image moyenne par chiffre 82,0 % ; même réseau entraîné sur 60 000 images 96,7 %) et y ajoute ce qu'ils n'ont pas : la méthode B, la courbe C et notre protocole (exemples non annotés montrés en images, passes comptées).
 
-- Tâche : MNIST seulement (`mnist`, codec `mnist.pixels@1` : 784 intensités divisées par 255, argmax). Fashion-MNIST, formes synthétiques, chiffres 8×8 et l'échelle 10⁴–10⁷ restent au backlog de l'epic 2.
+- Tâche : MNIST seulement (`mnist`, codec `mnist.pixels@1` : 784 intensités divisées par 255, argmax). Suite retenue le 2026-12-21 : section « Lot 10 » ci-dessous ; formes synthétiques et échelle 10⁴–10⁷ abandonnées.
 - Architecture fixe pour A, C et la référence : 784 → 32 → 32 → 10, relu, sortie identity (26 506 paramètres, fenêtre 10⁴).
 - Jeux (`nnww datagen mnist --seed S`) : `session` (100 images non annotées tirées de l'entraînement), `noexamples` (vide : condition « à la Goworek », A-programme à 0 passe), réservé `heldout/mnist/eval` (les 10 000 images de test).
 - Cases : A-programme, A-littéral et B à 20 passes sur `session` ; A-programme à 0 passe sur `noexamples`. Les images ne sont vues que par l'outil `show_examples` (planches PNG de 10 exemples agrandis ×4), qui n'est pas une passe.
@@ -47,6 +47,22 @@ Hypothèse testée : « l'écriture cale sur les tâches perceptives ». Le lot 
 - Interdit propre aux images : construire des gabarits à partir des exemples (moyenne, pixels recopiés) est une statistique qui produit des poids ; l'audit signale les fragments de pixels recopiés dans le code (`pixel_overlap`).
 - Licence : option B du constat 1-4 (aucun pixel MNIST publié, journaux à références `mnist:<jeu>:<index>`).
 - Protocole, prédictions et seuils : `config/lots/lot-2.toml`, commité avant toute séance. Livrables : `docs/experiences/4-2-lot2-mnist.md`, release ; billet seulement si un résultat est marquant.
+
+## Lot 10 — Fashion-MNIST et chiffres 8×8 (suite du lot 2, décidée le 2026-12-21)
+
+Décision d'Anaël (2026-12-21), après le lot 2 recadré : garder Fashion-MNIST et les chiffres 8×8 de scikit-learn, abandonner les formes synthétiques et l'échelle de tailles. Question : l'échec de l'écriture sur MNIST tient-il aux images en général, ou à MNIST ?
+
+- Tâches : `fashion_mnist` (28×28, 10 classes de vêtements) et `digits8` (8×8, 16 niveaux de gris, 10 chiffres). Même protocole que le lot 2 : cases A-programme, A-littéral et B à 20 passes sur `session` (100 images non annotées), A-programme à 0 passe sur `noexamples`, images vues par `show_examples` seulement, interdit des gabarits et audit `pixel_overlap` identiques.
+- Architectures : Fashion-MNIST 784 → 32 → 32 → 10 (26 506 paramètres, comme le lot 2, pour comparer les deux jeux à architecture égale) ; chiffres 8×8 64 → 32 → 32 → 10 (3 466 paramètres).
+- Jeux réservés : Fashion-MNIST, les 10 000 images de test ; chiffres 8×8 (1 797 images, pas de découpage d'origine), un réservé stratifié par classe tiré par la graine et fixé avant toute séance, taille consignée dans le fichier de lot.
+- Lignes de base : centroïde et C comme au lot 2, N = 64, 256, 1 024, 8 192, 60 000 pour Fashion-MNIST, N jusqu'à la taille de l'entraînement pour les chiffres 8×8 ; méthode E depuis les réseaux A gelés, réglages du lot 9 (lr 0,001).
+- **Modèle** : Sonnet 5.5 par abonnement, 3 tentatives par case. Imputé sur le budget du lot 2 (75 $) ; aucun coût facturé prévu.
+- Licences (constat 1-4) : Fashion-MNIST MIT, chiffres 8×8 CC BY 4.0 ; attribution et avis de licence dans toute publication. Journaux à références (`fashion_mnist:<jeu>:<index>`, `digits8:<index>`), comme MNIST, par uniformité.
+- Protocole, prédictions et seuils : `config/lots/lot-10.toml`, commité avant tout témoin et toute séance. Livrable : `docs/experiences/2-3-lot10-images.md`.
+
+**Critère de limite, appliqué le 2026-12-21** : sur MNIST à 10⁴ paramètres, A-programme (36,6 %) passe sous B (54,7 %) : le signal (c) joue dès la première taille, la montée 10⁴–10⁷ s'arrête là. Le rapport du lot 2 le constate (story 2-5) ; le critère n'est pas réécrit après coup.
+
+**Rapport du lot 2** (story 2-5) : `docs/rapport-lot2.md`, réunit le lot 2 (MNIST), le lot 10, le constat de limite et le verdict du lot 3 ; release v0.3.0 ; billet seulement si un résultat est marquant.
 
 ## Lot 3 — conditionnel (25 $)
 
@@ -57,3 +73,5 @@ Petit transformer écrit sur 1 ou 2 tâches algorithmiques (tri, comptage, paren
 1. il reste au moins 25 $ de budget facturé ;
 2. au lot 2, A a produit un réseau valide à 10⁵ paramètres ou plus (le signal (a) n'a pas joué avant) : écrire un transformer est plus dur qu'un MLP ;
 3. Anaël donne son feu vert.
+
+**Décision du 2026-12-21 (Anaël)** : condition 2 lue strictement. Les réseaux du lot 1 (tâche S) ne comptent pas. Le lot 2 recadré et le lot 10 n'ont pas de taille ≥ 10⁵ et l'échelle de tailles est abandonnée : la condition 2 ne peut pas être remplie dans le périmètre retenu. Le lot 3 n'est pas lancé ; le rouvrir demande une nouvelle décision datée d'Anaël.
