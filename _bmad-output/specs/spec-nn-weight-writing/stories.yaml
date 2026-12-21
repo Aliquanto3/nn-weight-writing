@@ -141,36 +141,32 @@
 
 # --- Lot 2 : où le réseau compte (75 $) ---
 - id: "2-1"
-  title: Jeux d'images et vision dans le harnais
+  title: Jeux Fashion-MNIST et chiffres 8×8 dans le harnais
   description: >-
-    Formes synthétiques, chiffres 8×8, MNIST et Fashion-MNIST avec jeux réservés, et images montrées à l'agent
-    par le harnais (CAP-14, jeux-de-donnees.md).
-  invoke_dev_with: >-
-    Part des constats 1-2 (vision de MiMo) et 1-4 (licences).
-- id: "2-2"
-  title: Témoins C et méthode E sur les images
-  description: >-
-    Courbes C sur chaque jeu d'images et affinage par gradient depuis des poids écrits (E, KBANN), en PyTorch
-    (CAP-14, methodes-et-lots.md).
-- id: "2-3"
-  title: Séances A et B sur les images
-  description: >-
-    Séances A et B sur les quatre jeux avec le modèle retenu par la règle des 3 points (CAP-14,
+    Tâches fashion_mnist et digits8 (datagen, codecs, show_examples, journaux à références, attribution), puis
+    config/lots/lot-10.toml commité avant tout témoin et toute séance (CAP-14, section « Lot 10 » de
     methodes-et-lots.md).
   invoke_dev_with: >-
-    Consigner le modèle retenu et son motif comme décision avant la première séance.
-- id: "2-4"
-  title: Échelle de tailles sur MNIST
+    Reprendre le mécanisme de la story 4-2 (MNIST) sans le dupliquer. Décision d'Anaël du 2026-12-21 : formes
+    synthétiques et échelle de tailles abandonnées.
+- id: "2-2"
+  title: Témoins C et centroïde sur Fashion-MNIST et chiffres 8×8
   description: >-
-    Montée de 10⁴ à 10⁷ paramètres sur MNIST jusqu'au premier signal du critère de limite, même budget de
-    passes à toutes les tailles (CAP-14, protocole-ecriture.md).
+    Courbes C (graines 0–2) et centroïde par N sur les deux jeux, en PyTorch (CAP-14, section « Lot 10 »).
+- id: "2-3"
+  title: Séances A et B du lot 10, puis méthode E
+  description: >-
+    Séances A et B sur les deux jeux, Sonnet × 3, puis affinage E depuis les réseaux A gelés aux réglages du lot 9 ;
+    évaluation après gel, docs/experiences/2-3-lot10-images.md (CAP-14).
 - id: "2-5"
-  title: Rapport du lot 2 et v0.2.0
+  title: Rapport du lot 2 et v0.3.0
   description: >-
-    Rapport du lot 2 avec la courbe exactitude-taille et le signal d'arrêt atteint, release v0.2.0 ; billet
+    docs/rapport-lot2.md : lot 2 (MNIST), lot 10, constat du critère de limite (signal (c) dès 10⁴ sur MNIST, la
+    story 2-4 d'échelle de tailles est retirée le 2026-12-21) et verdict du lot 3 ; release v0.3.0 ; billet
     seulement si un résultat est marquant (CAP-14).
 
 # --- Lot 3 : conditionnel (25 $) ---
+# Non lancé : condition 2 hors d'atteinte (décision d'Anaël du 2026-12-21, methodes-et-lots.md).
 - id: "3-1"
   title: Tâches algorithmiques et témoins Tracr et entraînement
   description: >-
