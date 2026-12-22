@@ -56,3 +56,19 @@ Branche locale non poussée, à jour de `origin/main` local (4a52e1c, sans `git 
 - Pre-existing, low, revue : `test_ancestor_memory_files_follows_logical_and_resolved_paths` échoue
   aussi sur 4a52e1c, à cause de `~/.claude/CLAUDE.md` au-dessus du dossier temporaire de ce PC.
 - Complexité : 0 constat.
+
+### Passe 2 (2026-12-22, SHA revu 3219d33, CI non attendue)
+
+Delta `996fed7..3219d33`. Aucun constat Important, aucun changement de code.
+
+- Résultats publiés : inchangés. `docs/mesures/lot{1,2,4}.json` liste 179 séances ; les 84 qui ont
+  un gel finissent toutes en `frozen`, les 89 fins `error` et les 6 `pass_budget` n'en ont aucun.
+  Archive `runs-lot1` (48 Mo) non téléchargée.
+- Anciens journaux, par construction : dans toutes les versions des pilotes jusqu'à 4a52e1c, un gel
+  acquis donne `frozen`, avant contamination, délai ou erreur. Fin absente : le gel compte.
+- Nit, low, revue, reporté : délai de séance atteint pendant un `freeze` du bon modèle qui dure plus
+  de 10 s (attente de l'arrêt du serveur MCP) : `freeze` puis fin `error`, comme avant, mais le gel
+  ne compte plus. Séance à rejouer, aucun cas publié.
+- Nit, low, revue, reporté : gel acquis du bon modèle, puis `freeze` redemandé par un autre modèle :
+  fin `error`, le gel acquis est perdu. Choix prudent, séance à rejouer.
+- Complexité : 0 constat.
