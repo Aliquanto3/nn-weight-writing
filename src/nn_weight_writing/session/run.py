@@ -13,7 +13,7 @@ from pathlib import Path
 
 from nn_weight_writing.budget import ledger
 from nn_weight_writing.config import LotConfig, ModelConfig, Price, ProtocolConfig
-from nn_weight_writing.journal.reader import find_last
+from nn_weight_writing.journal.reader import find_last, freeze_counts
 from nn_weight_writing.providers.types import ModelProvider
 from nn_weight_writing.session import prompt
 from nn_weight_writing.session.api_driver import ApiLoopDriver
@@ -77,11 +77,13 @@ class CaseAlreadyFrozen(ValueError):
 def frozen_case_session(lot_dir: Path, case_id: str, attempt: int) -> str | None:
     """Séance gelée de `lot_dir` pour cette case et cette tentative, ou `None`.
 
-    Une séance en erreur (sans `freeze`) ne compte pas : elle peut être rejouée, comme au lot 1.
-    Lecture tolérante : un journal tronqué par une panne ne bloque pas la recherche.
+    Une séance en erreur, même après un `freeze`, ne compte pas : elle peut être rejouée,
+    comme au lot 1. Lecture tolérante : un journal tronqué par une panne ne bloque pas la
+    recherche.
     """
     for journal in sorted(Path(lot_dir).glob(f"*/{JOURNAL_FILE}")):
         opened = frozen = False
+        end = None
         with journal.open(encoding="utf-8") as handle:
             for line in handle:
                 try:
@@ -94,8 +96,9 @@ def frozen_case_session(lot_dir: Path, case_id: str, attempt: int) -> str | None
                     opened = True
                 elif record.get("type") == "freeze":
                     frozen = True
-                    break
-        if opened and frozen:
+                elif record.get("type") == "end":
+                    end = record
+        if opened and frozen and freeze_counts(end):
             return journal.parent.name
     return None
 

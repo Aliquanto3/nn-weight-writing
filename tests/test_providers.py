@@ -3,6 +3,7 @@ simulé ; normalisation de l'usage et formule de coût (AD-11)."""
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import json
 
@@ -15,7 +16,7 @@ from nn_weight_writing.config import load_models, load_pricing
 from nn_weight_writing.providers import anthropic as anthropic_adapter
 from nn_weight_writing.providers import openrouter
 from nn_weight_writing.providers.anthropic import AnthropicProvider
-from nn_weight_writing.providers.openrouter import OpenRouterProvider
+from nn_weight_writing.providers.openrouter import OpenRouterProvider, to_openai_messages
 from nn_weight_writing.providers.types import (
     ChatRequest,
     Message,
@@ -23,6 +24,7 @@ from nn_weight_writing.providers.types import (
     TextPart,
     ToolCall,
     Usage,
+    message_to_json,
 )
 from nn_weight_writing.session.tools import catalogue
 
@@ -253,6 +255,56 @@ def test_anthropic_call_through_sdk():
     sent = json.loads(seen[0].content)
     assert sent["system"][0]["cache_control"] == {"type": "ephemeral"}
     assert str(seen[0].url).endswith("/v1/messages")
+
+
+def test_anthropic_replays_signed_blocks_unchanged_and_journal_ignores_them():
+    content = [
+        {"type": "thinking", "thinking": "", "signature": "sig-1"},
+        {"type": "redacted_thinking", "data": "opaque"},
+        {"type": "text", "text": "\n\n", "citations": None},
+        {"type": "text", "text": "Je gèle.", "citations": None},
+        {"type": "tool_use", "id": "tu1", "name": "freeze", "input": {"a": None}, "caller": None},
+    ]
+    body = {
+        "id": "msg_1",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-sonnet-5-5",
+        "stop_reason": "refusal",
+        "stop_details": {"type": "refusal", "category": "cyber", "explanation": None},
+        "content": content,
+        "usage": {"input_tokens": 1, "output_tokens": 1},
+    }
+    seen: list = []
+    client = transport([(200, body), (200, body)], seen)
+    provider = AnthropicProvider(api_key="sk-ant-test-000000000", http_client=client)
+    response = provider.complete(request(model="claude-sonnet-5-5"))
+    assert response.stop_category == "cyber"
+    assistant = response.message
+    before = copy.deepcopy(assistant.raw_blocks)
+    history = (Message("user", (TextPart("tâche"),)), assistant)
+    # Dernier message rejoué : aucun point de cache posé sur ses blocs.
+    provider.complete(request(model="claude-sonnet-5-5", messages=history))
+    expected = [
+        {"type": "thinking", "thinking": "", "signature": "sig-1"},
+        {"type": "redacted_thinking", "data": "opaque"},
+        {"type": "text", "text": "Je gèle."},
+        {"type": "tool_use", "id": "tu1", "name": "freeze", "input": {"a": None}},
+    ]
+    assert json.loads(seen[1].content)["messages"][1] == {"role": "assistant", "content": expected}
+    result = Message("tool", (TextPart("r"),), tool_call_id="tu1")
+    params = anthropic_adapter.build_params(request(messages=(*history, result)))
+    assert params["messages"][1]["content"] == expected
+    assert params["messages"][2]["content"][-1]["cache_control"] == {"type": "ephemeral"}
+    params["messages"][1]["content"][0]["signature"] = "autre"
+    assert assistant.raw_blocks == before
+    plain = dataclasses.replace(assistant, raw_blocks=())
+    assert message_to_json(assistant) == message_to_json(plain)
+    assert "sig-1" not in json.dumps(message_to_json(assistant))
+    chat = request(messages=(*history, result))
+    assert to_openai_messages(chat) == to_openai_messages(
+        dataclasses.replace(chat, messages=(history[0], plain, result))
+    )
 
 
 def test_cost_formula_and_billing():

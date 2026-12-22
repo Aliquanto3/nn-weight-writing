@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 
 from nn_weight_writing import network
-from nn_weight_writing.journal.reader import JournalError, find_last
+from nn_weight_writing.journal.reader import JournalError, find_freeze, find_last
 from nn_weight_writing.network import io as netio
 from nn_weight_writing.network.io import MANIFEST_NAME
 
@@ -65,7 +65,7 @@ def _verified_freeze(source_run: Path) -> tuple[dict, dict]:
     journal = source_run / JOURNAL_FILE
     try:
         opened = find_last(journal, "open") if journal.is_file() else None
-        freeze = find_last(journal, "freeze") if journal.is_file() else None
+        freeze = find_freeze(journal) if journal.is_file() else None
     except (JournalError, ValueError, OSError) as exc:
         raise SourceRunRefused(f"no_freeze_record : {exc}") from exc
     if opened is None or freeze is None:

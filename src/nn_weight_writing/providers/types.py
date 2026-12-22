@@ -38,6 +38,9 @@ class Message:
     content: tuple[TextPart | ImagePart, ...] = ()
     tool_calls: tuple[ToolCall, ...] = ()
     tool_call_id: str | None = None
+    # Blocs `content` bruts de la réponse (`anthropic`) : `thinking` signés compris, à renvoyer tels
+    # quels au tour suivant. Opaques : jamais journalisés, ignorés des autres adaptateurs.
+    raw_blocks: tuple[dict, ...] = field(default=(), compare=False, repr=False)
 
     @property
     def text(self) -> str:
@@ -84,6 +87,10 @@ class ChatResponse:
     stop_reason: str | None = None
     # Fournisseur sous-jacent annoncé (champ `provider` d'OpenRouter), pour contrôle.
     served_by: str | None = None
+    # `stop_details.category` d'un refus, quand le fournisseur l'annonce.
+    stop_category: str | None = None
+    # Modèle servi annoncé (champ `model` de la réponse), pour contrôle.
+    model: str | None = None
 
 
 class ProviderError(RuntimeError):

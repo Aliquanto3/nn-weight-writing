@@ -7,6 +7,7 @@ peut avoir été facturé sans `model_call` ni coût journalisé ; la séance fi
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 from typing import Any
@@ -47,6 +48,20 @@ def _tool_input(arguments: str) -> object:
     return value if isinstance(value, dict) else {}
 
 
+def _replayed_blocks(raw_blocks: tuple[dict, ...]) -> list[dict]:
+    """Blocs d'une réponse, copiés dans leur ordre pour la requête suivante.
+
+    Seuls sont écartés les champs de sortie à `None` (`model_dump`, refusés en entrée) et les blocs
+    de texte vides ou blancs (refusés aussi) ; tout le reste, `thinking` et `signature` compris,
+    est intact.
+    """
+    return [
+        {key: copy.deepcopy(value) for key, value in block.items() if value is not None}
+        for block in raw_blocks
+        if not (block.get("type") == "text" and not (block.get("text") or "").strip())
+    ]
+
+
 def to_anthropic_messages(messages: tuple[Message, ...]) -> list[dict]:
     """Les résultats d'outils consécutifs forment un seul message `user` de blocs `tool_result`."""
     out: list[dict] = []
@@ -63,6 +78,8 @@ def to_anthropic_messages(messages: tuple[Message, ...]) -> list[dict]:
                 out[-1]["content"].append(block)
             else:
                 out.append({"role": "user", "content": [block], "_tool_results": True})
+        elif message.role == "assistant" and message.raw_blocks:
+            out.append({"role": "assistant", "content": _replayed_blocks(message.raw_blocks)})
         elif message.role == "assistant":
             blocks = _blocks(message)
             blocks += [
@@ -86,7 +103,8 @@ def build_params(request: ChatRequest) -> dict:
     if tools:
         tools[-1]["cache_control"] = CACHE
     messages = to_anthropic_messages(request.messages)
-    if messages and messages[-1]["content"]:
+    # Pas de point de cache sur des blocs rejoués : ils repartent sans modification.
+    if messages and messages[-1]["content"] and not request.messages[-1].raw_blocks:
         messages[-1]["content"][-1] = {**messages[-1]["content"][-1], "cache_control": CACHE}
     params: dict[str, Any] = {
         "model": request.model,
@@ -104,16 +122,22 @@ def build_params(request: ChatRequest) -> dict:
 def parse_response(data: dict) -> ChatResponse:
     text_parts: list[TextPart] = []
     calls: list[ToolCall] = []
-    for block in data.get("content") or []:
+    content = data.get("content") or []
+    for block in content:
         if block.get("type") == "text" and block.get("text"):
             text_parts.append(TextPart(block["text"]))
         elif block.get("type") == "tool_use":
             arguments = json.dumps(block.get("input") or {}, ensure_ascii=False)
             calls.append(ToolCall(str(block.get("id")), str(block.get("name")), arguments))
+    details = data.get("stop_details")
     return ChatResponse(
-        message=Message("assistant", tuple(text_parts), tuple(calls)),
+        message=Message(
+            "assistant", tuple(text_parts), tuple(calls), raw_blocks=tuple(copy.deepcopy(content))
+        ),
         usage=to_usage(parse_messages_usage(data.get("usage"))),
         stop_reason=data.get("stop_reason"),
+        stop_category=details.get("category") if isinstance(details, dict) else None,
+        model=data.get("model") or None,
     )
 
 

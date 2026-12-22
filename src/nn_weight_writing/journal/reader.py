@@ -45,6 +45,23 @@ def read_records(path: Path) -> Iterator[dict]:
             yield record
 
 
+def freeze_counts(end: dict | None) -> bool:
+    """Un gel ne compte pas si la séance finit en `error` : il a été obtenu d'un autre modèle que le
+    demandé (pilote Claude Code). Sans `end` (panne après le gel), le gel compte."""
+    return end is None or end.get("reason") != "error"
+
+
+def find_freeze(path: Path) -> dict | None:
+    """Événement `freeze` de la séance, ou `None` si elle n'a pas de gel qui compte."""
+    freeze = end = None
+    for record in read_records(path):
+        if record["type"] == "freeze":
+            freeze = record
+        elif record["type"] == "end":
+            end = record
+    return freeze if freeze_counts(end) else None
+
+
 def find_last(path: Path, event_type: str) -> dict | None:
     found = None
     for record in read_records(path):

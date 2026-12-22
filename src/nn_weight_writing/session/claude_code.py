@@ -9,7 +9,10 @@ serveur MCP de la séance (`--strict-mcp-config`), le prompt système du pilote 
 `stream-json` : il transmet au service les échanges et l'usage par message (`model_call`,
 0 $ facturé), complété en fin de flux par l'écart avec `result.usage` (seul total exact), et
 vérifie à l'initialisation qu'aucun outil, serveur, skill, plugin tiers ni agent utilisateur n'est
-chargé. Les outils passent par le serveur MCP, jamais par le pilote.
+chargé. Les outils passent par le serveur MCP, jamais par le pilote. Un message de la boucle
+principale servi par un autre modèle que celui demandé finit la séance en `error`, de même qu'un
+refus annoncé sans gel ensuite. Un gel obtenu du modèle demandé compte (AD-6) : un refus annoncé ou
+un changement de modèle survenu à côté est seulement noté dans le détail de `end`.
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ from nn_weight_writing.journal.schema import ModelCallEvent
 from nn_weight_writing.providers.types import Usage
 from nn_weight_writing.session.mcp_server import SERVER_NAME, McpToolServer, mcp_tool_name
 from nn_weight_writing.session.refusals import EndReason
+from nn_weight_writing.session.served_model import same_model
 from nn_weight_writing.session.service import ToolService
 from nn_weight_writing.session.tools import catalogue
 
@@ -83,7 +87,13 @@ PLUGIN_DIR_ENTRIES = frozenset({".trash", "synced", "store", "marketplaces"})
 # 2.1.353 synchronise sinon dans la configuration dédiée les plugins et skills du compte claude.ai
 # et les charge (relevé le 2026-12-20, lot 4). Réglages documentés : `syncClaudeAiPlugins`,
 # `syncClaudeAiSkills` (portée utilisateur, honorés depuis `--settings`).
-SYNC_OFF_SETTINGS = {"syncClaudeAiPlugins": False, "syncClaudeAiSkills": False}
+# `switchModelsOnFlag: false` : un message signalé met `claude -p` en erreur au lieu de le faire
+# continuer en silence sur un autre modèle.
+SESSION_SETTINGS = {
+    "syncClaudeAiPlugins": False,
+    "syncClaudeAiSkills": False,
+    "switchModelsOnFlag": False,
+}
 # `plugins/plugin-directory-cache-v2.json` : catalogue public des places de marché (forme relevée
 # le 2026-11-06 : ces cinq clés, 3604 fiches `listings`). Admis seulement en fichier ordinaire, de
 # cette forme, sans aucune clé d'installation ni d'activation à quelque profondeur que ce soit.
@@ -138,6 +148,15 @@ def _usage_counts(usage: dict) -> dict[str, int]:
     long_write = split.get("ephemeral_1h_input_tokens") if isinstance(split, dict) else 0
     counts["cache_write_1h"] = min(int(long_write or 0), counts["cache_write"])
     return counts
+
+
+def _calls_freeze(message: dict) -> bool:
+    return any(
+        isinstance(block, dict)
+        and block.get("type") == "tool_use"
+        and block.get("name") == mcp_tool_name("freeze")
+        for block in message.get("content") or []
+    )
 
 
 def config_dir_problems(path: Path) -> list[str]:
@@ -361,6 +380,9 @@ class _Stream:
         self.result: dict | None = None
         self.api_errors: list[str] = []
         self.contamination: list[str] = []
+        self.wrong_model: str | None = None
+        self.refusal: str | None = None
+        self.drift: str | None = None  # autre modèle servi après un gel qui compte
         self.init_seen = False
         self.timed_out = False
 
@@ -418,7 +440,7 @@ class ClaudeCodeDriver:
             mcp_config = Path(tmp) / "mcp.json"
             mcp_config.write_text(json.dumps(server.mcp_config()), "utf-8")
             settings = Path(tmp) / "settings.json"
-            settings.write_text(json.dumps(SYNC_OFF_SETTINGS), "utf-8")
+            settings.write_text(json.dumps(SESSION_SETTINGS), "utf-8")
             command = build_command(
                 self.executable,
                 self.model,
@@ -483,6 +505,9 @@ class ClaudeCodeDriver:
                     continue
                 self._handle(event, service, tool_names, stream, time.perf_counter() - started)
                 started = time.perf_counter()
+                if stream.wrong_model:
+                    _kill_tree(process)  # séance déjà close : aucun outil ne peut plus agir
+                    break
                 if stream.contamination:
                     # Arrêt immédiat du parent, avant tout appel d'outil (sortie de boucle sans
                     # attendre la fin du tube).
@@ -509,6 +534,8 @@ class ClaudeCodeDriver:
         if kind == "system" and event.get("subtype") == "init":
             stream.init_seen = True
             stream.contamination = init_problems(event, tool_names)
+        elif kind == "system" and event.get("subtype") == "model_refusal_no_fallback":
+            stream.refusal = str(event["subtype"])
         elif kind == "assistant" and not stream.init_seen and not stream.contamination:
             # Sans `init`, plugins et skills chargés ne sont pas contrôlés : séance arrêtée.
             stream.contamination = ["événement init absent avant le premier message"]
@@ -523,12 +550,27 @@ class ClaudeCodeDriver:
                     service.record_model_call(self._model_call(message, stream, duration_s))
                 except RuntimeError:
                     pass  # séance close entre-temps (fil du serveur MCP)
+                self._check_model(message, service, stream)
         elif kind == "result":
             stream.result = event
             if not service.ended:
                 reconciled = self._reconciliation(event, stream)
                 if reconciled is not None:
                     service.record_model_call(reconciled)
+
+    def _check_model(self, message: dict, service: ToolService, stream: _Stream) -> None:
+        """Clôt la séance, son appel compté, si un autre modèle que le demandé a répondu."""
+        served = message.get("model")
+        if service.ended or not served or same_model(self.model.id, str(served)):
+            return
+        detail = f"modèle servi {served} différent du modèle demandé {self.model.id}"
+        # Après un gel obtenu par le bon modèle, la séance reste gelée. Le serveur MCP peut avoir
+        # exécuté le `freeze` de ce message avant sa lecture ici : il ne compte pas.
+        if service.frozen and not _calls_freeze(message):
+            stream.drift = f"{detail}, après le gel"
+            return
+        stream.wrong_model = detail
+        service.end(EndReason.ERROR, stream.wrong_model)
 
     def _model_call(self, message: dict, stream: _Stream, duration_s: float) -> ModelCallEvent:
         """Un `model_call` par événement ; l'usage d'un même message n'est compté qu'une fois."""
@@ -593,8 +635,11 @@ class ClaudeCodeDriver:
     def _outcome(
         self, service: ToolService, stream: _Stream, code: int | None, stderr: str
     ) -> tuple[EndReason, str | None]:
+        if stream.wrong_model:
+            return EndReason.ERROR, stream.wrong_model
         if service.frozen or service.ended:
-            return EndReason.FROZEN, None
+            refusal = stream.refusal and f"refus du modèle annoncé ({stream.refusal})"
+            return EndReason.FROZEN, " ; ".join(filter(None, (refusal, stream.drift))) or None
         if stream.contamination:
             return EndReason.ERROR, "contamination : " + "; ".join(stream.contamination)
         if stream.timed_out:
@@ -623,6 +668,10 @@ class ClaudeCodeDriver:
             "max_turns_reached",
         ):
             return EndReason.TURN_LIMIT, f"{service.config.turn_limit} tours"
+        refusal = stream.refusal or (result.get("stop_reason") == "refusal" and "refusal")
+        if refusal:
+            cause = f" : {joined}" if joined else ""
+            return EndReason.ERROR, f"refus du modèle ({refusal}){cause}"[:2000]
         if result.get("is_error") or result.get("subtype") != "success":
             return EndReason.ERROR, f"{result.get('subtype')} : {joined}"[:2000]
         return EndReason.PASS_BUDGET, "l'agent a rendu la main sans geler"

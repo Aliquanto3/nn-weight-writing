@@ -6,6 +6,7 @@ from __future__ import annotations
 import dataclasses
 import json
 
+import httpx2
 import pytest
 from conftest import (
     EXAMPLES,
@@ -18,7 +19,9 @@ from conftest import (
 )
 
 from nn_weight_writing.budget import ledger
+from nn_weight_writing.providers.anthropic import AnthropicProvider
 from nn_weight_writing.providers.fake import FakeProvider, reply
+from nn_weight_writing.providers.openrouter import OpenRouterProvider
 from nn_weight_writing.providers.types import ProviderError, Usage
 from nn_weight_writing.session import prompt
 from nn_weight_writing.session.api_driver import decode_arguments
@@ -476,3 +479,129 @@ def test_case_id_required_with_lot_file_and_refused_without(session_env):
         session_env.run(fake_model(), method="B", lot=9, lot_config=lot, case_id=None)
     with pytest.raises(ValueError, match="sans fichier"):
         session_env.run(fake_model(), method="B", case_id="toy-B-p0")
+
+
+@pytest.mark.parametrize("calls", [[], [("submit_rules", {"code": RULES})]])
+@pytest.mark.parametrize(
+    ("stop", "category", "detail"),
+    [
+        ("refusal", "cyber", "refus du modèle (refusal, catégorie cyber)"),
+        ("content_filter", None, "refus du modèle (content_filter)"),
+    ],
+)
+def test_refusal_is_error_and_tool_not_run(session_env, calls, stop, category, detail):
+    refused = reply(calls=calls, usage=CALL_USAGE)
+    provider = FakeProvider(
+        [dataclasses.replace(refused, stop_reason=stop, stop_category=category)]
+    )
+    outcome = session_env.run(fake_model(), method="B", provider=provider)
+    assert (outcome.reason, outcome.detail, outcome.billed_usd) == ("error", detail, 0.0012)
+    records = read_journal(outcome.run_dir)
+    assert not [r for r in records if r["type"] in ("tool_call", "refusal")]
+    assert len([r for r in records if r["type"] == "model_call"]) == 1
+    assert ledger.read(session_env.ledger)[-1].billed_usd == 0.0012
+
+
+def test_refusal_wins_over_session_cap(session_env, protocol):
+    capped = dataclasses.replace(protocol, max_session_usd=0.001)
+    provider = FakeProvider([dataclasses.replace(reply(usage=CALL_USAGE), stop_reason="refusal")])
+    outcome = session_env.run(fake_model(), method="B", provider=provider, protocol=capped)
+    assert outcome.reason == "error"
+
+
+def test_context_window_exceeded_is_truncated(session_env):
+    partial = reply(calls=[("submit_rules", {"code": RULES})], usage=CALL_USAGE)
+    provider = FakeProvider(
+        [dataclasses.replace(partial, stop_reason="model_context_window_exceeded")]
+    )
+    outcome = session_env.run(fake_model(), method="B", provider=provider)
+    assert (outcome.reason, outcome.detail) == (
+        "error",
+        "réponse tronquée (model_context_window_exceeded) : fenêtre de contexte dépassée",
+    )
+    assert not [r for r in read_journal(outcome.run_dir) if r["type"] == "tool_call"]
+
+
+def _body(provider_name, answer):
+    """Corps HTTP du fournisseur pour une réponse scriptée ; `model` omis s'il est `None`."""
+    calls = answer.message.tool_calls
+    tokens = (answer.usage.input, answer.usage.output)
+    model = {} if answer.model is None else {"model": answer.model}
+    if provider_name == "anthropic":
+        content = [
+            {"type": "tool_use", "id": c.id, "name": c.name, "input": json.loads(c.arguments)}
+            for c in calls
+        ]
+        usage = {"input_tokens": tokens[0], "output_tokens": tokens[1]}
+        head = {"id": "msg", "type": "message", "role": "assistant"}
+        return {
+            **head,
+            **model,
+            "content": content,
+            "stop_reason": answer.stop_reason,
+            "usage": usage,
+        }
+    tool_calls = [
+        {"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.arguments}}
+        for c in calls
+    ]
+    message = {"role": "assistant", "content": None, "tool_calls": tool_calls}
+    choice = {"index": 0, "finish_reason": answer.stop_reason, "message": message}
+    usage = {"prompt_tokens": tokens[0], "completion_tokens": tokens[1]}
+    head = {"id": "gen", "object": "chat.completion", "created": 1}
+    return {**head, **model, "choices": [choice], "usage": usage}
+
+
+def _adapted(provider_name, script):
+    """Vrai adaptateur et vrai SDK, réseau remplacé par un transport simulé."""
+    bodies = iter([_body(provider_name, answer) for answer in script])
+    client = httpx2.Client(
+        transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=next(bodies)))
+    )
+    adapter = {"anthropic": AnthropicProvider, "openrouter": OpenRouterProvider}[provider_name]
+    return adapter(api_key="sk-test-0000000000000000", http_client=client)
+
+
+@pytest.mark.parametrize("provider_name", ["anthropic", "openrouter"])
+@pytest.mark.parametrize(
+    ("requested", "served"),
+    [
+        ("claude-sonnet-5-5", "claude-sonnet-5-5"),
+        ("claude-sonnet-5-5", "claude-sonnet-5-5-20261101"),
+        ("anthropic/claude-sonnet-4.5", "anthropic/claude-4.5-sonnet-20250929"),
+        ("claude-sonnet-5-5", None),
+        ("xiaomi/mimo-v2.6-pro", "xiaomi/mimo-v2.6-pro-20260921"),
+        ("xiaomi/mimo-v2.6-pro", "MiMo-V2.6-Pro"),
+    ],
+)
+def test_served_model_accepted_freezes(session_env, provider_name, requested, served):
+    script = [dataclasses.replace(r, model=served) for r in freeze_script()]
+    provider = _adapted(provider_name, script)
+    outcome = session_env.run(fake_model(id=requested), method="B", provider=provider)
+    assert (outcome.reason, outcome.billed_usd) == ("frozen", 0.0024)
+
+
+@pytest.mark.parametrize("provider_name", ["anthropic", "openrouter"])
+@pytest.mark.parametrize("stop", [None, "refusal", "length"])
+def test_other_served_model_is_error_and_freeze_not_run(session_env, protocol, provider_name, stop):
+    calls = [("submit_rules", {"code": RULES}), ("freeze", {})]
+    answer = dataclasses.replace(reply(calls=calls, usage=CALL_USAGE), model="claude-opus-4-8")
+    if stop:
+        answer = dataclasses.replace(answer, stop_reason=stop)
+    # Plafond déjà atteint par cet appel : le changement de modèle prime.
+    capped = dataclasses.replace(protocol, max_session_usd=0.001)
+    outcome = session_env.run(
+        fake_model(id="claude-sonnet-5-5"),
+        method="B",
+        provider=_adapted(provider_name, [answer]),
+        protocol=capped,
+    )
+    assert (outcome.reason, outcome.detail, outcome.billed_usd) == (
+        "error",
+        "modèle servi claude-opus-4-8 différent du modèle demandé claude-sonnet-5-5",
+        0.0012,
+    )
+    records = read_journal(outcome.run_dir)
+    assert not [r for r in records if r["type"] in ("tool_call", "freeze", "refusal")]
+    assert len([r for r in records if r["type"] == "model_call"]) == 1
+    assert ledger.read(session_env.ledger)[-1].billed_usd == 0.0012
