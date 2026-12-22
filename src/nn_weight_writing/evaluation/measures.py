@@ -22,7 +22,7 @@ from nn_weight_writing.evaluation.labels import Label, read_labels
 from nn_weight_writing.evaluation.schema import FROZEN_DIR, JOURNAL_FILE
 from nn_weight_writing.evaluation.score import check_alignment, run_task
 from nn_weight_writing.evaluation.verify import EvalRefusalCode, EvaluationRefused, verify_frozen
-from nn_weight_writing.journal.reader import find_last
+from nn_weight_writing.journal.reader import find_freeze
 from nn_weight_writing.network import io as netio
 from nn_weight_writing.tasks.io import Example, read_examples
 from nn_weight_writing.tasks.registry import TASKS, TaskSpec, validate_name
@@ -211,7 +211,7 @@ def _measure(run_dir: Path, task: str, heldout_dir: Path, *, cross: bool) -> tup
     predictions = {e.id: p for e, p in zip(examples, decoded, strict=True)}
     metrics = metrics_of(predictions, labels, held)
     if not cross and kind == "session":
-        freeze = find_last(run_dir / JOURNAL_FILE, "freeze") or {}
+        freeze = find_freeze(run_dir / JOURNAL_FILE) or {}
         blocks = freeze.get("blocks") or []
         if blocks:
             pairs = [(labels[e.id].label, labels[e.id].type_id) for e in examples]

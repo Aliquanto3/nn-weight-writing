@@ -261,6 +261,7 @@ def test_anthropic_replays_signed_blocks_unchanged_and_journal_ignores_them():
     content = [
         {"type": "thinking", "thinking": "", "signature": "sig-1"},
         {"type": "redacted_thinking", "data": "opaque"},
+        {"type": "text", "text": "\n\n", "citations": None},
         {"type": "text", "text": "Je gèle.", "citations": None},
         {"type": "tool_use", "id": "tu1", "name": "freeze", "input": {"a": None}, "caller": None},
     ]

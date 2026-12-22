@@ -12,6 +12,8 @@ import pytest
 from conftest import TEST_PRICE, claude_model, read_journal, scenario
 
 from nn_weight_writing.budget import ledger
+from nn_weight_writing.evaluation.verify import EvaluationRefused, lot_dirs, verify_frozen
+from nn_weight_writing.report.collect import collect
 from nn_weight_writing.session import prompt
 from nn_weight_writing.session.claude_code import (
     DIRECTORY_CACHE_MAX_DEPTH,
@@ -22,6 +24,8 @@ from nn_weight_writing.session.claude_code import (
     init_problems,
     same_model,
 )
+from nn_weight_writing.session.decompile import SourceRunRefused, load_source
+from nn_weight_writing.session.run import frozen_case_session
 from nn_weight_writing.session.tools import catalogue
 from nn_weight_writing.tasks.io import read_bundle
 
@@ -719,6 +723,9 @@ def test_first_request_of_lot_file_session(session_env, monkeypatch):
         ("opus", "claude-opus-5-6", True),
         ("opus", "claude-sonnet-5-6", False),
         ("default", "claude-haiku-4-5", True),
+        ("anthropic/claude-sonnet-5.5", "claude-sonnet-5-5", True),
+        ("claude-sonnet-5.5", "claude-sonnet-5-5-20261101", True),
+        ("anthropic/claude-sonnet-5.5", "claude-sonnet-5-6", False),
     ],
 )
 def test_same_model(requested, served, same):
@@ -742,6 +749,51 @@ def test_other_served_model_ends_in_error(session_env, monkeypatch, calls):
     # L'appel du modèle substitué reste compté, et `end` clôt le journal.
     assert [r for r in records if r["type"] == "model_call"][-1]["input_tokens"] == 5
     assert records[-1]["type"] == "end"
+
+
+def test_freeze_then_error_end_counts_nowhere(session_env, monkeypatch):
+    """`freeze` exécuté pour un autre modèle avant l'arrêt : journal gelé, fin `error`."""
+    scenario(monkeypatch, session_env.tmp, {"turns": FREEZE_TURNS})
+    run_dir = session_env.run(claude_model(), method="B").run_dir
+    assert lot_dirs(run_dir.parent)[0] == [run_dir]
+    assert [bool(s.freeze) for s in collect(run_dir.parent).sessions] == [True]
+    journal = run_dir / "journal.jsonl"
+    records = read_journal(run_dir)
+    records[-1]["reason"] = "error"
+    journal.write_text("".join(json.dumps(r) + "\n" for r in records), "utf-8")
+    assert lot_dirs(run_dir.parent)[:2] == ([], [run_dir])
+    assert [s.freeze for s in collect(run_dir.parent).sessions] == [None]
+    with pytest.raises(EvaluationRefused, match="no_freeze_record"):
+        verify_frozen(run_dir)
+    with pytest.raises(SourceRunRefused, match="no_freeze_record"):
+        load_source(run_dir, "toy", "x")
+
+
+def test_case_frozen_by_another_model_can_be_replayed(tmp_path):
+    def journal(name, *events):
+        (tmp_path / name).mkdir()
+        lines = [{"type": "open", "case_id": "c", "attempt": 1}, {"type": "freeze"}, *events]
+        text = "".join(json.dumps(line) + "\n" for line in lines)
+        (tmp_path / name / "journal.jsonl").write_text(text, "utf-8")
+
+    journal("a", {"type": "end", "reason": "error"})
+    assert frozen_case_session(tmp_path, "c", 1) is None
+    journal("b")  # panne après le gel, sans `end` : le gel compte
+    assert frozen_case_session(tmp_path, "c", 1) == "b"
+
+
+def test_freeze_of_requested_model_counts_and_notes_refusal_and_drift(session_env, monkeypatch):
+    refused = {"type": "system", "subtype": "model_refusal_no_fallback"}
+    late = {"id": "m", "model": "claude-opus-4-8", "text": "Gelé."}
+    data = {"events": [refused], "turns": [*FREEZE_TURNS, late]}
+    scenario(monkeypatch, session_env.tmp, data)
+    outcome = session_env.run(claude_model(), method="B")
+    assert (outcome.reason, outcome.detail) == (
+        "frozen",
+        "refus du modèle annoncé (model_refusal_no_fallback) ; modèle servi claude-opus-4-8 "
+        "différent du modèle demandé claude-sonnet-5-5, après le gel",
+    )
+    assert verify_frozen(outcome.run_dir)[0] == "session"
 
 
 def test_side_calls_of_another_model_are_ignored(session_env, monkeypatch):

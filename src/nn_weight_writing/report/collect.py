@@ -21,7 +21,7 @@ from nn_weight_writing.evaluation.schema import (
     JOURNAL_FILE,
     RUN_FILE,
 )
-from nn_weight_writing.journal.reader import JournalError, read_records
+from nn_weight_writing.journal.reader import JournalError, freeze_counts, read_records
 
 CONFIG_FIELDS = (
     "driver",
@@ -195,6 +195,8 @@ def _session(run_dir: Path, rel: str, inputs: Inputs) -> Session:
                 entry["count"] = max(entry["count"], int(flag.get("count") or 0))
                 ids = set(entry["example_ids"]) | set(flag.get("example_ids") or [])
                 entry["example_ids"] = sorted(ids)
+    if not freeze_counts(end):
+        freeze = None
     costs["billed_usd"] = round(float(costs["billed_usd"]), 6)
     costs["cost_equiv_usd"] = round(float(costs["cost_equiv_usd"]), 6)
     costs["duration_s"] = round(float(((end or {}).get("totals") or {}).get("duration_s") or 0), 3)

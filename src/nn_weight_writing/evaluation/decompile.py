@@ -28,7 +28,7 @@ from nn_weight_writing.evaluation.verify import (
     _rounded,
     verify_frozen,
 )
-from nn_weight_writing.journal.reader import find_last
+from nn_weight_writing.journal.reader import find_freeze, find_last
 from nn_weight_writing.network import io as netio
 from nn_weight_writing.sandbox.filter import MAX_NUMBERS, literal_counts
 from nn_weight_writing.tasks.io import Example, read_examples
@@ -82,7 +82,7 @@ def _check_session(session_dir: Path, source_dir: Path) -> tuple[dict, dict]:
             EvalRefusalCode.FINGERPRINT_MISMATCH,
             f"la source {Path(source_dir).name} n'est pas celle du journal ({linked})",
         )
-    freeze = find_last(Path(source_dir) / JOURNAL_FILE, "freeze") or {}
+    freeze = find_freeze(Path(source_dir) / JOURNAL_FILE) or {}
     return opened, freeze
 
 

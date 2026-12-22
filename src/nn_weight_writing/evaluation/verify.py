@@ -23,7 +23,7 @@ from nn_weight_writing.evaluation.schema import (
     EvalRecord,
     RunRecord,
 )
-from nn_weight_writing.journal.reader import JournalError, find_last
+from nn_weight_writing.journal.reader import JournalError, find_freeze
 from nn_weight_writing.journal.writer import utc_now
 from nn_weight_writing.network import io as netio
 
@@ -56,11 +56,11 @@ def _freeze_record(run_dir: Path) -> tuple[str, dict, str, bool | None]:
     journal = run_dir / JOURNAL_FILE
     if journal.is_file():
         try:
-            record = find_last(journal, "freeze")
+            record = find_freeze(journal)
         except (JournalError, json.JSONDecodeError) as exc:
             raise EvaluationRefused(EvalRefusalCode.NO_FREEZE_RECORD, str(exc)) from exc
         if record is None:
-            raise EvaluationRefused(EvalRefusalCode.NO_FREEZE_RECORD, "journal sans gel")
+            raise EvaluationRefused(EvalRefusalCode.NO_FREEZE_RECORD, "journal sans gel qui compte")
         return "session", record["files"], record["tree_sha256"], record["valid"]
     run_json = run_dir / RUN_FILE
     if run_json.is_file():
@@ -183,7 +183,7 @@ def lot_dirs(lot_dir: Path) -> tuple[list[Path], list[Path], list[Path]]:
     unfrozen: list[Path] = []
     for path in sorted(p for p in lot_dir.iterdir() if (p / JOURNAL_FILE).is_file()):
         try:
-            record = find_last(path / JOURNAL_FILE, "freeze")
+            record = find_freeze(path / JOURNAL_FILE)
         except JournalError, json.JSONDecodeError:
             record = {}  # journal illisible : evaluate le refusera (no_freeze_record)
         (frozen if record is not None else unfrozen).append(path)

@@ -52,12 +52,13 @@ def _replayed_blocks(raw_blocks: tuple[dict, ...]) -> list[dict]:
     """Blocs d'une réponse, copiés dans leur ordre pour la requête suivante.
 
     Seuls sont écartés les champs de sortie à `None` (`model_dump`, refusés en entrée) et les blocs
-    de texte vides (refusés aussi) ; tout le reste, `thinking` et `signature` compris, est intact.
+    de texte vides ou blancs (refusés aussi) ; tout le reste, `thinking` et `signature` compris,
+    est intact.
     """
     return [
         {key: copy.deepcopy(value) for key, value in block.items() if value is not None}
         for block in raw_blocks
-        if not (block.get("type") == "text" and not block.get("text"))
+        if not (block.get("type") == "text" and not (block.get("text") or "").strip())
     ]
 
 

@@ -10,8 +10,9 @@ serveur MCP de la séance (`--strict-mcp-config`), le prompt système du pilote 
 0 $ facturé), complété en fin de flux par l'écart avec `result.usage` (seul total exact), et
 vérifie à l'initialisation qu'aucun outil, serveur, skill, plugin tiers ni agent utilisateur n'est
 chargé. Les outils passent par le serveur MCP, jamais par le pilote. Un message de la boucle
-principale servi par un autre modèle que celui demandé, ou un refus annoncé, finit la séance en
-`error`.
+principale servi par un autre modèle que celui demandé finit la séance en `error`, de même qu'un
+refus annoncé sans gel ensuite. Un gel obtenu du modèle demandé compte (AD-6) : un refus annoncé ou
+un changement de modèle survenu à côté est seulement noté dans le détail de `end`.
 """
 
 from __future__ import annotations
@@ -153,10 +154,15 @@ def _usage_counts(usage: dict) -> dict[str, int]:
     return counts
 
 
+def _normalized_model(name: str) -> str:
+    """`anthropic/claude-sonnet-5.5` et `claude-sonnet-5-5-20261101` : `claude-sonnet-5-5`."""
+    bare = MODEL_SUFFIXES.sub("", name.lower().removeprefix("anthropic/"))
+    return bare.replace(".", "-")
+
+
 def same_model(requested: str, served: str) -> bool:
     """Faux seulement quand `served` est à coup sûr un autre modèle que `requested`."""
-    wanted = MODEL_SUFFIXES.sub("", requested.lower())
-    got = MODEL_SUFFIXES.sub("", served.lower())
+    wanted, got = _normalized_model(requested), _normalized_model(served)
     if wanted.startswith("claude-"):
         return got == wanted
     if wanted in MODEL_FAMILIES:
@@ -396,6 +402,7 @@ class _Stream:
         self.contamination: list[str] = []
         self.wrong_model: str | None = None
         self.refusal: str | None = None
+        self.drift: str | None = None  # autre modèle servi après un gel qui compte
         self.init_seen = False
         self.timed_out = False
 
@@ -518,7 +525,10 @@ class ClaudeCodeDriver:
                     continue
                 self._handle(event, service, tool_names, stream, time.perf_counter() - started)
                 started = time.perf_counter()
-                if stream.contamination or stream.wrong_model:
+                if stream.wrong_model:
+                    _kill_tree(process)  # séance déjà close : aucun outil ne peut plus agir
+                    break
+                if stream.contamination:
                     # Arrêt immédiat du parent, avant tout appel d'outil (sortie de boucle sans
                     # attendre la fin du tube).
                     process.kill()
@@ -573,11 +583,13 @@ class ClaudeCodeDriver:
         served = message.get("model")
         if service.ended or not served or same_model(self.model.id, str(served)):
             return
+        detail = f"modèle servi {served} différent du modèle demandé {self.model.id}"
         # Après un gel obtenu par le bon modèle, la séance reste gelée. Le serveur MCP peut avoir
         # exécuté le `freeze` de ce message avant sa lecture ici : il ne compte pas.
         if service.frozen and not _calls_freeze(message):
+            stream.drift = f"{detail}, après le gel"
             return
-        stream.wrong_model = f"modèle servi {served} différent du modèle demandé {self.model.id}"
+        stream.wrong_model = detail
         service.end(EndReason.ERROR, stream.wrong_model)
 
     def _model_call(self, message: dict, stream: _Stream, duration_s: float) -> ModelCallEvent:
@@ -646,7 +658,8 @@ class ClaudeCodeDriver:
         if stream.wrong_model:
             return EndReason.ERROR, stream.wrong_model
         if service.frozen or service.ended:
-            return EndReason.FROZEN, None
+            refusal = stream.refusal and f"refus du modèle annoncé ({stream.refusal})"
+            return EndReason.FROZEN, " ; ".join(filter(None, (refusal, stream.drift))) or None
         if stream.contamination:
             return EndReason.ERROR, "contamination : " + "; ".join(stream.contamination)
         if stream.timed_out:
