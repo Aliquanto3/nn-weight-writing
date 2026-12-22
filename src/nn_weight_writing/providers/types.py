@@ -89,6 +89,8 @@ class ChatResponse:
     served_by: str | None = None
     # `stop_details.category` d'un refus, quand le fournisseur l'annonce.
     stop_category: str | None = None
+    # Modèle servi annoncé (champ `model` de la réponse), pour contrôle.
+    model: str | None = None
 
 
 class ProviderError(RuntimeError):

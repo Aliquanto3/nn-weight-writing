@@ -22,6 +22,15 @@ modèle ne doivent ni passer pour un résultat de l'agent ni passer inaperçus.
   `end.detail`.
 - Un `freeze` suivi d'une fin `error` ne compte pas comme gel : évaluation, rapport, source de
   `decompile` et rejeu de la case le traitent comme une séance non gelée.
+- Pilote API, modèle servi : `ChatResponse.model` (champ `model` de la réponse, `anthropic` et
+  `openrouter`) passe par `same_model` (`session/served_model.py`, commun aux deux pilotes). Un
+  autre modèle finit en `error`, les deux noms dans `end.detail`, coût compté, sans exécuter
+  d'outil ; avant le refus et le plafond de séance. Sans champ `model`, aucune décision. Journal
+  inchangé.
+- Faux positifs écartés : seuls les Claude et les alias de famille sont contrôlés (MiMo et les
+  autres ne le sont pas) ; préfixe de fournisseur, variante `:free` ou `:nitro`, date, formes
+  pointée et à tirets, ordre des mots, `fast`, `thinking` et `latest` sont sans effet ; un alias
+  sans numéro de version ne compare que la famille.
 
 ## Reports
 
@@ -30,6 +39,9 @@ modèle ne doivent ni passer pour un résultat de l'agent ni passer inaperçus.
 - Un `freeze` émis par le message d'un autre modèle peut être exécuté avant sa lecture par le
   pilote : la séance finit en `error`, les poids restent écrits dans le dossier de séance mais ne
   comptent pas.
+- Pilote API : les noms réellement renvoyés par OpenRouter et Anthropic pour un Claude n'ont pas
+  été observés (aucun appel) : à vérifier à la prochaine séance facturée.
+- Le modèle servi n'est pas journalisé par le pilote API hors du détail de fin (journal inchangé).
 
 ## Revue
 

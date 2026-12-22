@@ -145,6 +145,7 @@ def parse_response(data: dict) -> ChatResponse:
         usage=to_usage(parse_chat_usage(data.get("usage"))),
         stop_reason=choice.get("finish_reason"),
         served_by=data.get("provider"),
+        model=data.get("model") or None,
     )
 
 

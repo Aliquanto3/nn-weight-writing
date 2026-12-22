@@ -137,6 +137,7 @@ def parse_response(data: dict) -> ChatResponse:
         usage=to_usage(parse_messages_usage(data.get("usage"))),
         stop_reason=data.get("stop_reason"),
         stop_category=details.get("category") if isinstance(details, dict) else None,
+        model=data.get("model") or None,
     )
 
 

@@ -3,9 +3,9 @@
 Chaque réponse devient un `model_call` (usage, deux coûts, échange) transmis au service d'outils,
 seul écrivain du journal ; chaque appel d'outil passe par `ToolService.call`. Fins : gel
 (`frozen`), réponse sans appel d'outil (`pass_budget`, AD-6), plafond de séance atteint
-(`money_budget`), plafond de tours (`turn_limit`), erreur du fournisseur, refus du modèle,
-réponse tronquée ou délai de séance (`session_timeout_s`, contrôlé avant chaque appel) dépassé
-(`error`).
+(`money_budget`), plafond de tours (`turn_limit`), erreur du fournisseur, modèle servi différent
+du demandé, refus du modèle, réponse tronquée ou délai de séance (`session_timeout_s`, contrôlé
+avant chaque appel) dépassé (`error`).
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from nn_weight_writing.providers.types import (
     message_to_json,
 )
 from nn_weight_writing.session.refusals import EndReason
+from nn_weight_writing.session.served_model import same_model
 from nn_weight_writing.session.service import ToolService
 from nn_weight_writing.session.tools import catalogue
 
@@ -152,6 +153,12 @@ class ApiLoopDriver:
             )
             messages.append(response.message)
             sent = len(messages)
+            if response.model and not same_model(self.model.id, response.model):
+                # Comme le pilote Claude Code : coût compté, aucun outil exécuté (donc aucun gel).
+                # Avant le refus : celui d'un autre modèle n'est pas celui du modèle demandé.
+                return EndReason.ERROR, (
+                    f"modèle servi {response.model} différent du modèle demandé {self.model.id}"
+                )
             if response.stop_reason in REFUSAL_STOPS:
                 # Appels d'outil éventuels non exécutés ; l'agent n'a pas rendu la main : séance
                 # perdue, à rejouer (AD-14). Prime sur le plafond de séance, coût déjà compté.

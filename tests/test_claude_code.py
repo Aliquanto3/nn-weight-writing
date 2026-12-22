@@ -22,10 +22,10 @@ from nn_weight_writing.session.claude_code import (
     child_env,
     config_dir_problems,
     init_problems,
-    same_model,
 )
 from nn_weight_writing.session.decompile import SourceRunRefused, load_source
 from nn_weight_writing.session.run import frozen_case_session
+from nn_weight_writing.session.served_model import same_model
 from nn_weight_writing.session.tools import catalogue
 from nn_weight_writing.tasks.io import read_bundle
 
@@ -726,6 +726,20 @@ def test_first_request_of_lot_file_session(session_env, monkeypatch):
         ("anthropic/claude-sonnet-5.5", "claude-sonnet-5-5", True),
         ("claude-sonnet-5.5", "claude-sonnet-5-5-20261101", True),
         ("anthropic/claude-sonnet-5.5", "claude-sonnet-5-6", False),
+        ("anthropic/claude-sonnet-4.5", "anthropic/claude-4.5-sonnet-20250929", True),
+        ("anthropic/claude-sonnet-4.5:nitro", "anthropic/claude-sonnet-4.5", True),
+        ("anthropic/claude-sonnet-4.5:free", "claude-sonnet-4-5", True),
+        ("anthropic/claude-sonnet-4.5", "anthropic/claude-sonnet-4.5:thinking", True),
+        ("~anthropic/claude-sonnet-latest", "anthropic/claude-5.6-sonnet-20261101", True),
+        ("claude-3-5-sonnet-latest", "claude-3-5-sonnet-20241022", True),
+        ("claude-3-5-sonnet-latest", "claude-3-7-sonnet-20250219", False),
+        ("anthropic/claude-opus-4.6-fast", "anthropic/claude-4.6-opus-2026-02-05", True),
+        ("claude-sonnet-4-5", "claude-sonnet-4-5@20250929", True),
+        ("claude-sonnet-4-5", "claude-sonnet-5-4", False),
+        ("claude-sonnet-4-5", "openai/gpt-6", False),
+        ("claude-sonnet-latest", "claude-opus-5-6", False),
+        ("xiaomi/mimo-v2.6-pro", "xiaomi/mimo-v2.6-pro-20260921", True),
+        ("xiaomi/mimo-v2.6-pro", "MiMo-V2.6-Pro-FP8", True),
     ],
 )
 def test_same_model(requested, served, same):

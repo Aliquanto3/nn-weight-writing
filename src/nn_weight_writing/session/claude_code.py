@@ -33,6 +33,7 @@ from nn_weight_writing.journal.schema import ModelCallEvent
 from nn_weight_writing.providers.types import Usage
 from nn_weight_writing.session.mcp_server import SERVER_NAME, McpToolServer, mcp_tool_name
 from nn_weight_writing.session.refusals import EndReason
+from nn_weight_writing.session.served_model import same_model
 from nn_weight_writing.session.service import ToolService
 from nn_weight_writing.session.tools import catalogue
 
@@ -93,11 +94,6 @@ SESSION_SETTINGS = {
     "syncClaudeAiSkills": False,
     "switchModelsOnFlag": False,
 }
-# Alias de famille : seul le nom de la famille est comparé au modèle servi. Les autres alias
-# (`default`, `best`, `opusplan`) ne disent pas quel modèle attendre.
-MODEL_FAMILIES = frozenset({"fable", "haiku", "opus", "sonnet"})
-# Suffixes sans effet sur l'identité du modèle : date de version, fenêtre d'un million.
-MODEL_SUFFIXES = re.compile(r"(-\d{8})?(\[1m\])?$")
 # `plugins/plugin-directory-cache-v2.json` : catalogue public des places de marché (forme relevée
 # le 2026-11-06 : ces cinq clés, 3604 fiches `listings`). Admis seulement en fichier ordinaire, de
 # cette forme, sans aucune clé d'installation ni d'activation à quelque profondeur que ce soit.
@@ -152,22 +148,6 @@ def _usage_counts(usage: dict) -> dict[str, int]:
     long_write = split.get("ephemeral_1h_input_tokens") if isinstance(split, dict) else 0
     counts["cache_write_1h"] = min(int(long_write or 0), counts["cache_write"])
     return counts
-
-
-def _normalized_model(name: str) -> str:
-    """`anthropic/claude-sonnet-5.5` et `claude-sonnet-5-5-20261101` : `claude-sonnet-5-5`."""
-    bare = MODEL_SUFFIXES.sub("", name.lower().removeprefix("anthropic/"))
-    return bare.replace(".", "-")
-
-
-def same_model(requested: str, served: str) -> bool:
-    """Faux seulement quand `served` est à coup sûr un autre modèle que `requested`."""
-    wanted, got = _normalized_model(requested), _normalized_model(served)
-    if wanted.startswith("claude-"):
-        return got == wanted
-    if wanted in MODEL_FAMILIES:
-        return wanted in got.split("-")
-    return True
 
 
 def _calls_freeze(message: dict) -> bool:
