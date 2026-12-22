@@ -3,8 +3,9 @@
 Chaque réponse devient un `model_call` (usage, deux coûts, échange) transmis au service d'outils,
 seul écrivain du journal ; chaque appel d'outil passe par `ToolService.call`. Fins : gel
 (`frozen`), réponse sans appel d'outil (`pass_budget`, AD-6), plafond de séance atteint
-(`money_budget`), plafond de tours (`turn_limit`), erreur du fournisseur, réponse tronquée ou
-délai de séance (`session_timeout_s`, contrôlé avant chaque appel) dépassé (`error`).
+(`money_budget`), plafond de tours (`turn_limit`), erreur du fournisseur, refus du modèle,
+réponse tronquée ou délai de séance (`session_timeout_s`, contrôlé avant chaque appel) dépassé
+(`error`).
 """
 
 from __future__ import annotations
@@ -66,7 +67,10 @@ def model_call_event(
     )
 
 
-TRUNCATED_STOPS = ("length", "max_tokens")
+CONTEXT_STOP = "model_context_window_exceeded"
+TRUNCATED_STOPS = ("length", "max_tokens", CONTEXT_STOP)
+# `content_filter` : équivalent du refus chez OpenRouter.
+REFUSAL_STOPS = ("refusal", "content_filter")
 
 
 class ApiLoopDriver:
@@ -148,15 +152,24 @@ class ApiLoopDriver:
             )
             messages.append(response.message)
             sent = len(messages)
+            if response.stop_reason in REFUSAL_STOPS:
+                # Appels d'outil éventuels non exécutés ; l'agent n'a pas rendu la main : séance
+                # perdue, à rejouer (AD-14). Prime sur le plafond de séance, coût déjà compté.
+                category = response.stop_category
+                suffix = f", catégorie {category}" if category else ""
+                return EndReason.ERROR, f"refus du modèle ({response.stop_reason}{suffix})"
             if max_session_usd > 0 and service.totals["billed_usd"] >= max_session_usd:
                 return EndReason.MONEY_BUDGET, f"plafond de séance {max_session_usd:.6f} $ atteint"
             if response.stop_reason in TRUNCATED_STOPS:
                 # Réponse coupée par `max_tokens` (raisonnement non rendu compris), avec ou sans
                 # appel d'outil (arguments possiblement partiels, non exécutés) : ce n'est pas
                 # l'agent qui rend la main ; séance perdue par le harnais, à rejouer (AD-14).
-                return EndReason.ERROR, (
-                    f"réponse tronquée ({response.stop_reason}) à {self.model.max_tokens} jetons"
+                limit = (
+                    " : fenêtre de contexte dépassée"
+                    if response.stop_reason == CONTEXT_STOP
+                    else f" à {self.model.max_tokens} jetons"
                 )
+                return EndReason.ERROR, f"réponse tronquée ({response.stop_reason}){limit}"
             if not response.message.tool_calls:
                 # Réponse vide comprise (ni texte ni outil) : même classement que le pilote
                 # Claude Code, une fin sans gel (protocole inchangé en cours de lot, revue 1-10).

@@ -6,7 +6,8 @@ JSON de `NNWW_FAKE_CLAUDE_SCENARIO` en émettant un flux `stream-json` :
 
     {"init": {...}, "turns": [{"id", "usage", "text", "calls": [[outil, arguments]],
      "events": n}], "result": {...} | null, "exit_code": 0, "hang": false,
-     "hang_child": chemin du pid | null}
+     "hang_child": chemin du pid | null,
+     "events": [événement brut émis après `init`]}
 """
 
 from __future__ import annotations
@@ -82,6 +83,8 @@ async def main() -> int:
         }
         if not scenario.get("no_init"):
             emit(init)
+        for event in scenario.get("events", []):
+            emit(event)
         if scenario.get("hang_child"):
             # Petit-enfant qui hérite du tube de sortie : seul l'arbre entier tué libère la lecture.
             child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(3600)"])

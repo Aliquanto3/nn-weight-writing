@@ -20,6 +20,7 @@ from nn_weight_writing.session.claude_code import (
     child_env,
     config_dir_problems,
     init_problems,
+    same_model,
 )
 from nn_weight_writing.session.tools import catalogue
 from nn_weight_writing.tasks.io import read_bundle
@@ -77,9 +78,13 @@ def test_first_request_holds_only_system_prompt_task_and_sync_off(session_env, m
     assert "--no-session-persistence" in argv and "--verbose" in argv
     for flag in ("--append-system-prompt", "--add-dir", "--agents", "--plugin-dir"):
         assert flag not in argv
-    # Seul réglage passé : la synchronisation claude.ai coupée (fichier du harnais, 2026-12-20).
+    # Réglages passés : synchronisation claude.ai et changement de modèle coupés.
     assert argv.count("--settings") == 1
-    assert seen["settings"] == {"syncClaudeAiPlugins": False, "syncClaudeAiSkills": False}
+    assert seen["settings"] == {
+        "syncClaudeAiPlugins": False,
+        "syncClaudeAiSkills": False,
+        "switchModelsOnFlag": False,
+    }
     assert argv[argv.index("--allowedTools") + 1] == (
         "mcp__nnww__submit_rules,mcp__nnww__run_on_examples,mcp__nnww__freeze"
     )
@@ -699,3 +704,69 @@ def test_first_request_of_lot_file_session(session_env, monkeypatch):
     types = [r["type"] for r in records]
     assert "pass" not in types and types.index("prediction") == types.index("freeze") - 1
     assert records[types.index("prediction")]["predicted_accuracy"] == 90.0
+
+
+@pytest.mark.parametrize(
+    ("requested", "served", "same"),
+    [
+        ("claude-sonnet-5-5", "claude-sonnet-5-5", True),
+        ("claude-sonnet-5-5", "claude-sonnet-5-5-20261101", True),
+        ("claude-sonnet-5-5-20261101", "claude-sonnet-5-5", True),
+        ("claude-sonnet-5-5[1m]", "claude-sonnet-5-5", True),
+        ("claude-sonnet-5-5", "claude-sonnet-5", False),
+        ("claude-sonnet-5", "claude-sonnet-5-5", False),
+        ("claude-fable-5-1", "claude-opus-4-8", False),
+        ("opus", "claude-opus-5-6", True),
+        ("opus", "claude-sonnet-5-6", False),
+        ("default", "claude-haiku-4-5", True),
+    ],
+)
+def test_same_model(requested, served, same):
+    assert same_model(requested, served) is same
+
+
+@pytest.mark.parametrize("calls", [[], [["submit_rules", {"code": RULES}]], [["freeze", {}]]])
+def test_other_served_model_ends_in_error(session_env, monkeypatch, calls):
+    turn = {"id": "m", "model": "claude-opus-4-8", "usage": {"input_tokens": 5}, "calls": calls}
+    if calls == [["freeze", {}]]:
+        turns = [FREEZE_TURNS[0], turn]
+    else:
+        turns = [turn]
+    scenario(monkeypatch, session_env.tmp, {"turns": turns, "hang_after_turns": True})
+    outcome = session_env.run(claude_model(), method="B")
+    assert (outcome.reason, outcome.detail) == (
+        "error",
+        "modèle servi claude-opus-4-8 différent du modèle demandé claude-sonnet-5-5",
+    )
+    records = read_journal(outcome.run_dir)
+    # L'appel du modèle substitué reste compté, et `end` clôt le journal.
+    assert [r for r in records if r["type"] == "model_call"][-1]["input_tokens"] == 5
+    assert records[-1]["type"] == "end"
+
+
+def test_side_calls_of_another_model_are_ignored(session_env, monkeypatch):
+    side = {"id": "s", "model": "<synthetic>", "text": "x"}
+    dated = {**FREEZE_TURNS[0], "model": "claude-sonnet-5-5-20261101"}
+    scenario(monkeypatch, session_env.tmp, {"turns": [side, dated, FREEZE_TURNS[1]]})
+    assert session_env.run(claude_model(), method="B").reason == "frozen"
+
+
+@pytest.mark.parametrize(
+    ("data", "detail"),
+    [
+        ({"result": {"stop_reason": "refusal"}}, "refus du modèle (refusal)"),
+        (
+            {"events": [{"type": "system", "subtype": "model_refusal_no_fallback"}]},
+            "refus du modèle (model_refusal_no_fallback)",
+        ),
+    ],
+)
+def test_refusal_announced_ends_in_error(session_env, monkeypatch, data, detail):
+    scenario(monkeypatch, session_env.tmp, data)
+    outcome = session_env.run(claude_model(), method="B")
+    assert (outcome.reason, outcome.detail) == ("error", detail)
+
+
+def test_empty_answer_stays_pass_budget(session_env, monkeypatch):
+    scenario(monkeypatch, session_env.tmp, {"result": {"result": "", "stop_reason": "end_turn"}})
+    assert session_env.run(claude_model(), method="B").reason == "pass_budget"

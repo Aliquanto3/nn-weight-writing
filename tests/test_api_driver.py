@@ -476,3 +476,44 @@ def test_case_id_required_with_lot_file_and_refused_without(session_env):
         session_env.run(fake_model(), method="B", lot=9, lot_config=lot, case_id=None)
     with pytest.raises(ValueError, match="sans fichier"):
         session_env.run(fake_model(), method="B", case_id="toy-B-p0")
+
+
+@pytest.mark.parametrize("calls", [[], [("submit_rules", {"code": RULES})]])
+@pytest.mark.parametrize(
+    ("stop", "category", "detail"),
+    [
+        ("refusal", "cyber", "refus du modèle (refusal, catégorie cyber)"),
+        ("content_filter", None, "refus du modèle (content_filter)"),
+    ],
+)
+def test_refusal_is_error_and_tool_not_run(session_env, calls, stop, category, detail):
+    refused = reply(calls=calls, usage=CALL_USAGE)
+    provider = FakeProvider(
+        [dataclasses.replace(refused, stop_reason=stop, stop_category=category)]
+    )
+    outcome = session_env.run(fake_model(), method="B", provider=provider)
+    assert (outcome.reason, outcome.detail, outcome.billed_usd) == ("error", detail, 0.0012)
+    records = read_journal(outcome.run_dir)
+    assert not [r for r in records if r["type"] in ("tool_call", "refusal")]
+    assert len([r for r in records if r["type"] == "model_call"]) == 1
+    assert ledger.read(session_env.ledger)[-1].billed_usd == 0.0012
+
+
+def test_refusal_wins_over_session_cap(session_env, protocol):
+    capped = dataclasses.replace(protocol, max_session_usd=0.001)
+    provider = FakeProvider([dataclasses.replace(reply(usage=CALL_USAGE), stop_reason="refusal")])
+    outcome = session_env.run(fake_model(), method="B", provider=provider, protocol=capped)
+    assert outcome.reason == "error"
+
+
+def test_context_window_exceeded_is_truncated(session_env):
+    partial = reply(calls=[("submit_rules", {"code": RULES})], usage=CALL_USAGE)
+    provider = FakeProvider(
+        [dataclasses.replace(partial, stop_reason="model_context_window_exceeded")]
+    )
+    outcome = session_env.run(fake_model(), method="B", provider=provider)
+    assert (outcome.reason, outcome.detail) == (
+        "error",
+        "réponse tronquée (model_context_window_exceeded) : fenêtre de contexte dépassée",
+    )
+    assert not [r for r in read_journal(outcome.run_dir) if r["type"] == "tool_call"]
